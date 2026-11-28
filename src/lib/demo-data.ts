@@ -671,3 +671,11 @@ export function getRecentAiActivities(
       type: activity.type,
     }));
 }
+
+/** Short relative time such as "5h ago" or "3d ago", measured from DEMO_NOW. */
+export function timeAgo(iso: string): string {
+  const hours = Math.floor((DEMO_NOW.getTime() - new Date(iso).getTime()) / (60 * 60 * 1000));
+  if (hours < 1) return "Just now";
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}

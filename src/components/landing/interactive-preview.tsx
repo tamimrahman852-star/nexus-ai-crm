@@ -5,7 +5,7 @@ import { Check, Copy, Sparkles } from "lucide-react";
 
 import { demoLeads, formatCurrency } from "@/lib/demo-data";
 import { EMAIL_TONES, type EmailTone, type Lead } from "@/types/crm";
-import { cn } from "@/lib/utils";
+import { cn, possessive } from "@/lib/utils";
 
 const PREVIEW_LEAD_IDS = ["lead-001", "lead-002", "lead-004", "lead-006"] as const;
 
@@ -15,11 +15,11 @@ function buildEmail(lead: Lead, tone: EmailTone): string {
 
   switch (tone) {
     case "Concise":
-      return `Hi ${first},\n\nSaw ${signal}. Worth 15 minutes this week to map NexusAI to ${lead.company}?\n\nAlex`;
+      return `Hi ${first},\n\nOne thing stood out: ${signal}. Worth 15 minutes this week to map NexusAI to ${lead.company}?\n\nAlex`;
     case "Consultative":
-      return `Hi ${first},\n\nTeams in ${lead.industry.toLowerCase()} usually tell us the hardest part is knowing which accounts deserve attention first. I noticed ${signal}, so I'd like to understand what you're trying to fix at ${lead.company} before suggesting anything.\n\nCould we spend 20 minutes on that?\n\nAlex`;
+      return `Hi ${first},\n\nTeams in ${lead.industry.toLowerCase()} usually tell us the hardest part is knowing which accounts deserve attention first. One thing stood out: ${signal}. I'd like to understand what you're trying to fix at ${lead.company} before suggesting anything.\n\nCould we spend 20 minutes on that?\n\nAlex`;
     default:
-      return `Hi ${first},\n\nThank you for your time so far. Given ${signal}, I'd like to propose a short working session to outline how NexusAI CRM can support ${lead.company}'s goals this quarter.\n\nBest regards,\nAlex Morgan`;
+      return `Hi ${first},\n\nThank you for your time so far. Given that one thing stood out (${signal}), I'd like to propose a short working session to outline how NexusAI CRM can support ${possessive(lead.company)} goals this quarter.\n\nBest regards,\nAlex Morgan`;
   }
 }
 
