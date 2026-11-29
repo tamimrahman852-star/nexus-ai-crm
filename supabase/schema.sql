@@ -1,6 +1,9 @@
 -- ═══════════════════════════════════════════════════════════════
 -- NexusAI CRM — PostgreSQL schema for Supabase
--- Run in Supabase Dashboard → SQL Editor
+-- Run in Supabase Dashboard → SQL Editor (safe to run more than once)
+--
+-- Existing projects created from an earlier version of this file: run the
+-- "Upgrade" block at the bottom once to add the new columns.
 -- ═══════════════════════════════════════════════════════════════
 
 create extension if not exists "pgcrypto";
@@ -48,7 +51,7 @@ create table if not exists public.leads (
   company          text not null check (char_length(company) between 1 and 200),
   contact_name     text not null check (char_length(contact_name) between 1 and 200),
   contact_role     text,
-  email            text not null,
+  email            text not null default '',
   phone            text,
   website          text,
   industry         text,
@@ -60,6 +63,7 @@ create table if not exists public.leads (
   ai_score         smallint not null default 0 check (ai_score between 0 and 100),
   intent_signals   text[] not null default '{}',
   notes            text,
+  owner_name       text not null default '',
   last_activity_at timestamptz not null default now(),
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
@@ -189,7 +193,7 @@ security definer
 set search_path = public
 as $$
 begin
-  update public.leads set last_activity_at = new.created_at where id = new.lead_id;
+  update public.leads set last_activity_at = greatest(last_activity_at, new.created_at) where id = new.lead_id;
   return new;
 end;
 $$;
@@ -198,3 +202,7 @@ drop trigger if exists activities_touch_lead on public.activities;
 create trigger activities_touch_lead
   after insert on public.activities
   for each row execute function public.touch_lead_last_activity();
+
+-- ─── Upgrade (only needed if you ran an earlier version of this file) ──
+alter table public.leads add column if not exists owner_name text not null default '';
+alter table public.leads alter column email set default '';

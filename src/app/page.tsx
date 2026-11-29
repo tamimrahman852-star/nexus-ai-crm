@@ -56,7 +56,7 @@ const FEATURES: Feature[] = [
 const STEPS = [
   {
     title: "Bring in your leads",
-    body: "Import a CSV or connect Supabase. The demo ships with 18 realistic B2B accounts.",
+    body: "Add leads one by one, import a CSV, or load 18 sample B2B accounts. Accounts are stored in your own private database.",
   },
   {
     title: "Let the AI read the signals",
@@ -83,9 +83,16 @@ export default function LandingPage() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
-            <Link href="/dashboard" className={cn(buttonVariants({ size: "sm" }), "bg-indigo-600 text-white hover:bg-indigo-500")}>
-              Explore live demo
+            <Link href="/login" className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "hidden sm:inline-flex")}>
+              Log in
             </Link>
+            <Link href="/signup" className={cn(buttonVariants({ size: "sm", variant: "outline" }), "hidden sm:inline-flex")}>
+              Sign up
+            </Link>
+            {/* A plain anchor: /demo sets the guest cookie, so it must not be prefetched. */}
+            <a href="/demo" className={cn(buttonVariants({ size: "sm" }), "bg-indigo-600 text-white hover:bg-indigo-500")}>
+              Explore live demo
+            </a>
           </div>
         </div>
       </header>
@@ -101,17 +108,14 @@ export default function LandingPage() {
               NexusAI CRM scores every lead, explains the score, and drafts the follow-up, so your team spends the day on the deals that can close.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href="/dashboard"
-                className={cn(buttonVariants({ size: "lg" }), "bg-indigo-600 px-6 text-white hover:bg-indigo-500")}
-              >
+              <a href="/demo" className={cn(buttonVariants({ size: "lg" }), "bg-indigo-600 px-6 text-white hover:bg-indigo-500")}>
                 Explore live demo
-              </Link>
+              </a>
               <a href="#how-it-works" className={buttonVariants({ size: "lg", variant: "outline" })}>
                 See how it works
               </a>
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">No sign-up. The demo opens straight into a populated workspace.</p>
+            <p className="mt-4 text-sm text-muted-foreground">No sign-up needed. Or <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">create a free account</Link> to save your own leads.</p>
           </div>
 
           <InteractivePreview />
@@ -163,12 +167,9 @@ export default function LandingPage() {
             <p className="mx-auto mt-3 max-w-lg text-slate-300 dark:text-muted-foreground">
               Drag a deal, open a lead, and generate an email. It takes about a minute.
             </p>
-            <Link
-              href="/dashboard"
-              className={cn(buttonVariants({ size: "lg" }), "mt-7 bg-white px-6 text-slate-950 hover:bg-slate-200")}
-            >
+            <a href="/demo" className={cn(buttonVariants({ size: "lg" }), "mt-7 bg-white px-6 text-slate-950 hover:bg-slate-200")}>
               Explore live demo
-            </Link>
+            </a>
           </div>
         </section>
       </main>

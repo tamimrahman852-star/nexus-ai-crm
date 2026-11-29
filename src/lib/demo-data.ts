@@ -27,8 +27,8 @@ function ago(days: number, hours = 0): string {
 }
 
 /** Whole days between an ISO timestamp and DEMO_NOW. */
-export function daysSince(iso: string): number {
-  return Math.max(0, Math.floor((DEMO_NOW.getTime() - new Date(iso).getTime()) / DAY_MS));
+export function daysSince(iso: string, now: Date = DEMO_NOW): number {
+  return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / DAY_MS));
 }
 
 export function formatCurrency(value: number, compact = false): string {
@@ -673,8 +673,8 @@ export function getRecentAiActivities(
 }
 
 /** Short relative time such as "5h ago" or "3d ago", measured from DEMO_NOW. */
-export function timeAgo(iso: string): string {
-  const hours = Math.floor((DEMO_NOW.getTime() - new Date(iso).getTime()) / (60 * 60 * 1000));
+export function timeAgo(iso: string, now: Date = DEMO_NOW): string {
+  const hours = Math.floor((now.getTime() - new Date(iso).getTime()) / (60 * 60 * 1000));
   if (hours < 1) return "Just now";
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;

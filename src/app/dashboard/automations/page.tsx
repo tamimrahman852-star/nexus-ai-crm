@@ -10,8 +10,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { daysSince, demoAutomationRules, demoLeads, formatCurrency, timeAgo } from "@/lib/demo-data";
-import type { AutomationAction, AutomationRule, AutomationTrigger, Lead } from "@/types/crm";
+import { useCrm } from "@/components/crm/crm-provider";
+import { DataGate } from "@/components/crm/data-gate";
+import { daysSince, formatCurrency, timeAgo } from "@/lib/demo-data";
+import type { AutomationAction, AutomationRule, AutomationTrigger, Lead, NewRule } from "@/types/crm";
 
 const BUILDER_TRIGGERS: { value: AutomationTrigger; label: string; unit: string | null; defaultValue: number }[] = [
   { value: "idle_days", label: "Lead is idle for more than…", unit: "days", defaultValue: 3 },
@@ -52,11 +54,11 @@ function describeTrigger(rule: Pick<AutomationRule, "triggerType" | "triggerValu
 }
 
 /** Which leads a rule would act on right now. */
-function matchLeads(rule: AutomationRule, leads: Lead[]): Lead[] {
+function matchLeads(rule: AutomationRule, leads: Lead[], now: Date): Lead[] {
   const value = rule.triggerValue ?? 0;
   switch (rule.triggerType) {
     case "idle_days":
-      return leads.filter((lead) => lead.stage !== "Won" && daysSince(lead.lastActivityAt) > value);
+      return leads.filter((lead) => lead.stage !== "Won" && daysSince(lead.lastActivityAt, now) > value);
     case "deal_value_over":
       return leads.filter((lead) => lead.stage !== "Won" && lead.dealValue > value);
     case "score_over":
@@ -69,7 +71,21 @@ function matchLeads(rule: AutomationRule, leads: Lead[]): Lead[] {
 }
 
 export default function AutomationsPage() {
-  const [rules, setRules] = useState<AutomationRule[]>(demoAutomationRules);
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
+        <p className="text-sm text-muted-foreground">Rules that keep deals moving. Each rule shows which leads it would act on right now.</p>
+      </div>
+      <DataGate>
+        <AutomationsContent />
+      </DataGate>
+    </div>
+  );
+}
+
+function AutomationsContent() {
+  const { rules, leads, now, createRule, toggleRule, deleteRule } = useCrm();
 
   const [triggerType, setTriggerType] = useState<AutomationTrigger>("idle_days");
   const [threshold, setThreshold] = useState("3");
@@ -80,9 +96,9 @@ export default function AutomationsPage() {
 
   const matches = useMemo(() => {
     const result = new Map<string, Lead[]>();
-    for (const rule of rules) result.set(rule.id, matchLeads(rule, demoLeads));
+    for (const rule of rules) result.set(rule.id, matchLeads(rule, leads, now));
     return result;
-  }, [rules]);
+  }, [rules, leads, now]);
 
   const activeCount = rules.filter((rule) => rule.isActive).length;
   const totalRuns = rules.reduce((sum, rule) => sum + rule.runsCount, 0);
@@ -90,16 +106,22 @@ export default function AutomationsPage() {
     rules.filter((rule) => rule.isActive).flatMap((rule) => (matches.get(rule.id) ?? []).map((lead) => lead.id)),
   ).size;
 
-  function toggleRule(id: string, isActive: boolean) {
-    setRules((current) => current.map((rule) => (rule.id === id ? { ...rule, isActive } : rule)));
-    const rule = rules.find((item) => item.id === id);
-    if (rule) toast.success(`${rule.name} turned ${isActive ? "on" : "off"}`);
+  async function handleToggle(rule: AutomationRule, isActive: boolean) {
+    try {
+      await toggleRule(rule.id, isActive);
+      toast.success(`${rule.name} turned ${isActive ? "on" : "off"}`);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The rule could not be updated. Try again.");
+    }
   }
 
-  function deleteRule(id: string) {
-    const rule = rules.find((item) => item.id === id);
-    setRules((current) => current.filter((item) => item.id !== id));
-    if (rule) toast.success(`Deleted "${rule.name}"`);
+  async function handleDelete(rule: AutomationRule) {
+    try {
+      await deleteRule(rule.id);
+      toast.success(`Deleted "${rule.name}"`);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The rule could not be deleted. Try again.");
+    }
   }
 
   function handleTriggerChange(value: AutomationTrigger) {
@@ -108,7 +130,7 @@ export default function AutomationsPage() {
     if (next) setThreshold(String(next.defaultValue));
   }
 
-  function handleAddRule(event: FormEvent<HTMLFormElement>) {
+  async function handleAddRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const needsValue = builderTrigger.unit !== null;
@@ -119,33 +141,27 @@ export default function AutomationsPage() {
     }
 
     const triggerValue = needsValue ? parsed : null;
-    const description = `${describeTrigger({ triggerType, triggerValue })}. Action: ${ACTION_LABEL[actionType].toLowerCase()}.`;
-    const trimmedName = name.trim() || `${ACTION_LABEL[actionType]} (${describeTrigger({ triggerType, triggerValue }).toLowerCase()})`;
-
-    const rule: AutomationRule = {
-      id: `rule-custom-${rules.length + 1}-${Date.now()}`,
-      name: trimmedName.slice(0, 120),
-      description,
+    const triggerText = describeTrigger({ triggerType, triggerValue });
+    const rule: NewRule = {
+      name: (name.trim() || `${ACTION_LABEL[actionType]} (${triggerText.toLowerCase()})`).slice(0, 120),
+      description: `${triggerText}. Action: ${ACTION_LABEL[actionType].toLowerCase()}.`,
       triggerType,
       triggerValue,
       actionType,
       isActive: true,
-      runsCount: 0,
-      lastRunAt: null,
     };
 
-    setRules((current) => [rule, ...current]);
-    setName("");
-    toast.success("Rule added and turned on");
+    try {
+      await createRule(rule);
+      setName("");
+      toast.success("Rule added and turned on");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The rule could not be saved. Try again.");
+    }
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
-        <p className="text-sm text-muted-foreground">Rules that keep deals moving. Each rule shows which leads it would act on right now.</p>
-      </div>
-
+    <div className="space-y-6">
       <section aria-label="Automation summary" className="grid gap-4 sm:grid-cols-3">
         {[
           { label: "Active rules", value: `${activeCount} of ${rules.length}` },
@@ -164,7 +180,7 @@ export default function AutomationsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Build a rule</CardTitle>
-          <CardDescription>Pick a trigger and an action. The rule is saved for this session and turned on immediately.</CardDescription>
+          <CardDescription>Pick a trigger and an action. The rule is saved and turned on immediately.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleAddRule} className="grid gap-3 md:grid-cols-[1.4fr_8rem_1.2fr]">
@@ -279,17 +295,17 @@ export default function AutomationsPage() {
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    {rule.runsCount} runs · {rule.lastRunAt ? `last ran ${timeAgo(rule.lastRunAt)}` : "has not run yet"}
+                    {rule.runsCount} runs · {rule.lastRunAt ? `last ran ${timeAgo(rule.lastRunAt, now)}` : "has not run yet"}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-3 sm:flex-col sm:items-end">
                   <Switch
                     checked={rule.isActive}
-                    onCheckedChange={(checked) => toggleRule(rule.id, checked)}
+                    onCheckedChange={(checked) => void handleToggle(rule, checked)}
                     aria-label={`${rule.isActive ? "Turn off" : "Turn on"} ${rule.name}`}
                   />
-                  <Button variant="ghost" size="sm" onClick={() => deleteRule(rule.id)} aria-label={`Delete ${rule.name}`}>
+                  <Button variant="ghost" size="sm" onClick={() => void handleDelete(rule)} aria-label={`Delete ${rule.name}`}>
                     <Trash2 className="size-4" aria-hidden />
                     Delete
                   </Button>

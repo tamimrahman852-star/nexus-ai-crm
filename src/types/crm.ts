@@ -153,3 +153,51 @@ export interface AiAnalyzeResponse {
 }
 
 export type ViewMode = "kanban" | "table";
+
+// ─── Write models (what the forms and repositories accept) ──────
+/** Editable lead fields. The AI score, id and timestamps are managed by the app. */
+export interface LeadInput {
+  company: string;
+  contactName: string;
+  contactRole: string;
+  email: string;
+  phone: string;
+  website: string;
+  industry: string;
+  employees: number;
+  dealValue: number;
+  stage: LeadStage;
+  priority: LeadPriority;
+  source: LeadSource;
+  intentSignals: string[];
+  owner: string;
+  notes: string;
+}
+
+/** A lead ready to insert. Timestamps are optional so sample data can carry its own history. */
+export interface NewLead extends LeadInput {
+  aiScore: number;
+  createdAt?: string;
+  lastActivityAt?: string;
+}
+
+export type LeadPatch = Partial<LeadInput> & { aiScore?: number; lastActivityAt?: string };
+
+export interface NewActivity {
+  leadId: string;
+  type: ActivityType;
+  title: string;
+  description: string;
+  createdAt?: string;
+}
+
+export interface NewRule {
+  name: string;
+  description: string;
+  triggerType: AutomationTrigger;
+  triggerValue: number | null;
+  actionType: AutomationAction;
+  isActive: boolean;
+}
+
+export type RulePatch = Partial<Pick<AutomationRule, "isActive" | "name" | "description" | "runsCount" | "lastRunAt">>;

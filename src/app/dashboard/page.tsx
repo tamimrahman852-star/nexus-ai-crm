@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -17,8 +18,10 @@ import { Sparkles, Trophy, Users, Wallet, Workflow, type LucideIcon } from "luci
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
+import { useCrm } from "@/components/crm/crm-provider";
+import { buildRevenueSeries } from "@/lib/analytics";
 import {
-  demoLeads,
   demoRevenueForecast,
   formatCurrency,
   getDashboardKpis,
@@ -87,18 +90,40 @@ function ChartTooltip({ active, label, payload, currency = false }: ChartTooltip
 }
 
 export default function DashboardOverviewPage() {
-  const kpis = getDashboardKpis(demoLeads);
-  const sourceStats = getLeadSourceStats(demoLeads).sort((a, b) => b.leads - a.leads);
-  const recent = getRecentAiActivities(6);
-  const wonCount = demoLeads.filter((lead) => lead.stage === "Won").length;
-
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Executive overview</h1>
         <p className="text-sm text-muted-foreground">Pipeline health, revenue outlook, and what the AI noticed today.</p>
       </div>
+      <DataGate>
+        <OverviewContent />
+      </DataGate>
+    </div>
+  );
+}
 
+function OverviewContent() {
+  const { leads, activities, now, mode } = useCrm();
+
+  const kpis = useMemo(() => getDashboardKpis(leads), [leads]);
+  const sourceStats = useMemo(() => getLeadSourceStats(leads).sort((a, b) => b.leads - a.leads), [leads]);
+  const recent = useMemo(() => getRecentAiActivities(6, leads, activities), [leads, activities]);
+  const revenue = useMemo(() => (mode === "guest" ? demoRevenueForecast : buildRevenueSeries(leads, now)), [mode, leads, now]);
+  const wonCount = leads.filter((lead) => lead.stage === "Won").length;
+
+  if (leads.length === 0) {
+    return (
+      <EmptyWorkspace>
+        <Link href="/dashboard/pipeline" className="inline-flex h-9 items-center rounded-md bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-500">
+          Go to pipeline to add a lead
+        </Link>
+      </EmptyWorkspace>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
       <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Total pipeline value"
@@ -109,7 +134,7 @@ export default function DashboardOverviewPage() {
         <KpiCard
           label="Win rate"
           value={`${kpis.winRate}%`}
-          hint={`${wonCount} of ${demoLeads.length} leads won`}
+          hint={`${wonCount} of ${leads.length} leads won`}
           icon={Trophy}
         />
         <KpiCard
@@ -130,12 +155,12 @@ export default function DashboardOverviewPage() {
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Revenue forecast</CardTitle>
-            <CardDescription>Actual revenue against the forecast, with the next three months projected.</CardDescription>
+            <CardDescription>{mode === "guest" ? "Actual revenue against the forecast, with the next three months projected." : "Won deals by month, plus the open pipeline weighted by AI score over the next three months."}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-72 text-muted-foreground" role="img" aria-label="Area chart of monthly actual revenue and forecast">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={demoRevenueForecast} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <AreaChart data={revenue} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-border" />
                   <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: "currentColor", fontSize: 12 }} />
                   <YAxis
@@ -214,6 +239,7 @@ export default function DashboardOverviewPage() {
           <CardDescription>Insights and automation runs from the last few days. Select one to open the lead in the pipeline.</CardDescription>
         </CardHeader>
         <CardContent>
+          {recent.length === 0 && <p className="py-4 text-sm text-muted-foreground">No AI insights or automation runs yet.</p>}
           <ul className="divide-y">
             {recent.map((item) => {
               const isAutomation = item.type === "automation";
@@ -242,7 +268,7 @@ export default function DashboardOverviewPage() {
                       </span>
                       <span className="mt-0.5 block text-sm text-muted-foreground">{item.description}</span>
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(item.createdAt)}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(item.createdAt, now)}</span>
                   </Link>
                 </li>
               );

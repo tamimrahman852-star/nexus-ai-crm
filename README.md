@@ -1,76 +1,82 @@
 # NexusAI CRM
 
-An AI-powered CRM and lead automation platform, built as a portfolio-grade B2B SaaS demo. It scores every lead, explains the score, drafts the follow-up email, and shows which automation rules would run on which deals.
+An AI-powered CRM and lead automation platform, built as a portfolio-grade B2B SaaS. Visitors can try it instantly as a guest; real accounts get a private workspace backed by Supabase PostgreSQL.
 
-The **Explore live demo** button on the landing page opens a populated dashboard with no sign-up.
+## Two ways in
+
+| | Guest demo | Real account |
+| --- | --- | --- |
+| How | **Explore live demo** (one click, no form) | Sign up or log in with email and password |
+| Data | 18 sample companies, held in memory | Your own leads, stored in PostgreSQL |
+| Persistence | Resets on refresh | Saved, private to you (Row Level Security) |
+| Needs Supabase keys | No | Yes |
+
+With no environment variables at all, the guest demo works out of the box.
 
 ## Features
 
-- **Landing page** with an interactive preview: pick a lead, watch the AI score gauge move, switch the email tone, and copy the result.
-- **Executive overview**: four KPI cards (pipeline value, win rate, active leads, high-intent AI leads), a revenue forecast area chart, a lead-source bar chart, and a feed of recent AI activity.
-- **Pipeline** in two views:
-  - **Board**: drag-and-drop Kanban with five stages (New, Contacted, Qualified, Proposal Sent, Won), live column totals, and idle-lead flags.
-  - **Table**: search, filter by priority, source and stage, and sort by company, value, score or last activity.
-  - **CSV import and export** (client-side, with validation and spreadsheet formula-injection protection on export).
-- **Lead Copilot drawer**: opens from any lead and shows a 0 to 100 AI score gauge, three buying-intent insights, a recommended next step, an activity timeline, and an outreach email generator with Professional, Concise and Consultative tones plus one-click copy.
-- **Automations**: toggle rules such as "draft a follow-up when a lead is idle for more than 3 days" or "flag deals over $10,000 as High Priority", build new rules, and see which leads each rule matches right now.
-- **AI engine** with Gemini and OpenAI support, strict JSON validation, and an offline fallback engine so the product never breaks when a key is missing or a provider fails.
-- Light and dark themes, keyboard-accessible drag and drop, a collapsible sidebar, and a responsive layout.
+- **Authentication**: email and password sign-up and login (Supabase Auth), email-confirmation callback, sign-out, and a server-side gate on every dashboard route.
+- **Full CRUD on leads**: create, edit, and delete leads in PostgreSQL through a validated form; drag a card to change its stage (optimistic, rolled back if the database refuses it); import and export CSV; log notes on a lead's timeline.
+- **Persisted automations**: create, toggle, and delete rules, each showing which leads it matches right now.
+- **Lead Copilot drawer**: 0 to 100 AI score gauge, three buying-intent insights, a recommended next step, an activity timeline, and an outreach email generator (Professional, Concise, Consultative) with one-click copy.
+- **Executive overview**: KPI cards, revenue forecast, lead-source chart, and recent AI activity, computed from your real data.
+- **AI engine**: Gemini or OpenAI with strict JSON validation, and an offline fallback so the product never breaks when a key is missing or a provider fails.
+- **Sample data on demand**: a new account can load the 18 sample companies with one click.
+- Light and dark themes, keyboard-accessible drag and drop, collapsible sidebar, responsive layout.
 
 ## Tech stack
 
 | Area | Choice |
 | --- | --- |
-| Framework | Next.js (App Router), React, TypeScript |
+| Framework | Next.js (App Router, Proxy), React, TypeScript |
 | Styling | Tailwind CSS v4, Radix UI primitives, Lucide icons, `next-themes` |
-| Charts | Recharts |
-| Drag and drop | `@hello-pangea/dnd` |
+| Auth and database | Supabase Auth and PostgreSQL with Row Level Security (`@supabase/ssr`) |
+| Charts, drag and drop | Recharts, `@hello-pangea/dnd` |
 | Validation | Zod |
 | AI | Google Gemini or OpenAI over `fetch`, with an offline fallback |
-| Database (schema ready) | Supabase PostgreSQL with Row Level Security |
 
 ## Architecture
 
 ```
 Browser
-  ├─ Landing page ──────────────► interactive preview (demo data)
-  └─ /dashboard (shell: sidebar, search, theme)
-       ├─ Overview ─────────────► Recharts + KPI helpers
-       ├─ Pipeline ─────────────► Kanban / table, CSV in and out
-       │     └─ Lead Copilot ──► POST /api/ai/analyze
-       └─ Automations ──────────► rule matching on lead data
+  ├─ Landing page ─► "Explore live demo" ─► GET /demo (sets guest cookie) ─► /dashboard
+  ├─ /login, /signup ─► Supabase Auth ─► session cookie
+  └─ /dashboard  (server layout checks: signed-in user OR guest cookie, else redirect)
+       └─ CrmProvider ── chooses a repository:
+            ├─ guest → in-memory repository (sample data)
+            └─ user  → Supabase repository (PostgreSQL, RLS)
 
-POST /api/ai/analyze  (Route Handler)
-  1. size limit + per-IP rate limit
-  2. Zod validation of the request
-  3. provider = AI_PROVIDER (gemini | openai | mock)
-  4. model JSON output validated with Zod
-  5. any failure → offline engine (never a broken UI)
+proxy.ts              refreshes the Supabase session on each request, redirects signed-out visitors
+POST /api/ai/analyze  requires a user or guest session, rate-limits, validates input and output
 ```
+
+The UI talks to a small `CrmRepository` interface, so guest and real-account modes share every screen and form.
 
 ## Project structure
 
 ```
 src/
+├── proxy.ts                          Session refresh and route protection
 ├── app/
 │   ├── page.tsx                      Landing page
-│   ├── layout.tsx                    Root layout, fonts, theme provider
+│   ├── (auth)/login, signup          Auth pages
+│   ├── auth/callback/route.ts        Email-confirmation callback
+│   ├── demo/route.ts                 One-click guest mode
 │   ├── api/ai/analyze/route.ts       AI endpoint
-│   └── dashboard/
-│       ├── layout.tsx                Sidebar, workspace switcher, search
-│       ├── page.tsx                  Executive overview
-│       ├── pipeline/page.tsx         Kanban, table, CSV
-│       └── automations/page.tsx      Rule builder and matches
+│   └── dashboard/                    Overview, pipeline, automations
 ├── components/
-│   ├── ai/LeadCopilotDrawer.tsx      Score, insights, timeline, email generator
-│   ├── landing/interactive-preview.tsx
-│   └── ui/                           Button, card, select, sheet, table, …
-├── lib/
-│   ├── ai/{engine,mock-engine,schemas}.ts
-│   ├── demo-data.ts                  18 companies, activities, rules, KPIs
-│   └── utils.ts
-└── types/crm.ts                      Shared domain types
-supabase/schema.sql                   Tables, indexes, RLS policies
+│   ├── auth/auth-form.tsx
+│   ├── crm/                          Provider, lead form, delete dialog, empty states
+│   ├── dashboard/dashboard-shell.tsx
+│   ├── ai/LeadCopilotDrawer.tsx
+│   └── ui/                           Button, dialog, select, sheet, table, …
+└── lib/
+    ├── supabase/                     Browser, server, and proxy clients
+    ├── auth/                         Session helper, guest cookie
+    ├── data/                         Repository interface, in-memory and Supabase implementations
+    ├── ai/                           Engine, offline engine, schemas
+    └── demo-data.ts, scoring.ts, analytics.ts, lead-form.ts
+supabase/schema.sql                   Tables, indexes, triggers, RLS policies
 ```
 
 ## Getting started
@@ -81,56 +87,67 @@ Requirements: Node.js 20.9 or newer.
 git clone https://github.com/tamimrahman852-star/nexus-ai-crm.git
 cd nexus-ai-crm
 npm install
-cp .env.example .env.local   # optional: the demo needs no configuration
+cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000 and select **Explore live demo**.
+Open http://localhost:3000 and select **Explore live demo**. That works immediately. To enable real accounts, finish the Supabase setup below.
 
-Useful scripts: `npm run build`, `npm run start`, `npm run lint`.
+## Supabase setup (real accounts and saved data)
+
+1. **Create a project** at https://supabase.com.
+2. **Create the tables.** Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it. It is safe to run again.
+3. **Add your keys.** In **Project Settings → API**, copy the Project URL and the `anon` (or publishable) key into `.env.local`:
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+   ```
+4. **Set the redirect URLs.** In **Authentication → URL Configuration**, set **Site URL** to your site (`http://localhost:3000` locally, your Vercel URL in production) and add `<your site>/auth/callback` under **Redirect URLs**.
+5. **Choose the sign-up behavior.** By default Supabase emails a confirmation link before the first login. For a portfolio demo where visitors should get in immediately, turn off **Confirm email** under **Authentication → Sign In / Providers → Email**. Keep it on if you want verified emails.
+6. Restart `npm run dev`, then **Sign up**, create a lead, and refresh: it is still there.
+
+Row Level Security is enabled on every table, so a signed-in user can only read and change their own rows, even though the anon key is public. Only the public URL and anon key are used; the service-role key is never needed.
 
 ## Environment variables
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | For accounts | Your Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `..._PUBLISHABLE_KEY`) | For accounts | Public client key |
+| `NEXT_PUBLIC_SITE_URL` | No | Absolute URL for page metadata |
 | `AI_PROVIDER` | No | `mock` (default), `gemini`, or `openai` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | No | Used when `AI_PROVIDER=gemini` |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | No | Used when `AI_PROVIDER=openai` |
-| `NEXT_PUBLIC_SITE_URL` | No | Absolute URL for page metadata |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | No | Reserved for the Supabase layer |
 
-Keep API keys server-side only. None of the AI variables use the `NEXT_PUBLIC_` prefix, so they are never sent to the browser.
+`NEXT_PUBLIC_*` values are inlined at build time, so set them before you build or deploy. AI keys are server-only.
 
 ## Using a real AI provider
 
-1. Set `AI_PROVIDER=gemini` (or `openai`) and the matching API key in `.env.local`.
-2. Restart the dev server.
-3. Open a lead. The drawer shows the provider name above the insights.
-
-If the provider errors, times out, or returns JSON that fails validation, the app falls back to the offline engine and logs the reason on the server.
-
-## Database setup (Supabase)
-
-`supabase/schema.sql` defines `leads`, `activities` and `automation_rules`, with enums, indexes, `updated_at` triggers, and Row Level Security so every row belongs to its owner.
-
-1. Create a project at https://supabase.com.
-2. Open **SQL Editor**, paste the contents of `supabase/schema.sql`, and run it.
-3. Add the project URL and keys to `.env.local`.
-
-**Current status:** the demo build keeps all data in memory, so changes reset on refresh. The schema and types are ready for persistence; connecting the UI to Supabase is the main remaining step.
+Set `AI_PROVIDER=gemini` (or `openai`) and the matching key, restart, and open a lead. The drawer shows which engine answered. If the provider errors or returns invalid JSON, the app falls back to the offline engine.
 
 ## Deploy to Vercel
 
 1. Push this repository to GitHub.
-2. In Vercel, choose **Add New → Project** and import the repository.
-3. Leave the framework preset on **Next.js** and the default build settings.
-4. Optionally add `AI_PROVIDER` and an API key under **Environment Variables**. Without them the offline engine is used.
-5. Select **Deploy**. Set `NEXT_PUBLIC_SITE_URL` to your production URL afterward and redeploy.
+2. In Vercel, choose **Add New → Project** and import it. Keep the Next.js defaults.
+3. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (and optionally the AI variables, plus `NEXT_PUBLIC_SITE_URL`).
+4. Deploy.
+5. In Supabase **Authentication → URL Configuration**, set the Site URL to your Vercel URL and add `https://<your-domain>/auth/callback` to the Redirect URLs.
 
-## Notes
+Without the Supabase variables the deployment still works as a guest-only demo.
 
-- Demo data is fictional. Dates are anchored to a fixed reference date so server and client render identically.
-- The API rate limiter is in memory and per instance. Use a shared store such as Upstash Redis for a global limit.
+## Security notes
+
+- Dashboard access is checked in the server layout as well as in the proxy.
+- The guest cookie only unlocks the in-memory demo. It carries no database access.
+- All database access goes through Row Level Security; policies are in `supabase/schema.sql`.
+- The AI endpoint requires a user or guest session, limits request size, rate-limits per IP, and validates both input and model output. The in-memory limiter is per instance; use a shared store such as Upstash Redis for a global limit.
+- Redirect targets after login are restricted to same-site paths.
+
+## Known limits
+
+- Password reset and social login are not included.
+- The AI score for leads you create is a transparent heuristic (stage, signals, deal size, priority, source). The drawer can still request a deeper read from the AI engine.
+- Real-time sync across browser tabs is not implemented; reload to see changes made elsewhere.
 
 ## License
 

@@ -5,22 +5,27 @@ import { useSearchParams } from "next/navigation";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import Papa from "papaparse";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Columns3, Download, Search, Table2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Columns3, Download, Plus, Search, Table2, Upload, X } from "lucide-react";
 
 import { LeadCopilotDrawer } from "@/components/ai/LeadCopilotDrawer";
+import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
+import { useCrm } from "@/components/crm/crm-provider";
+import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
+import { LeadFormDialog } from "@/components/crm/lead-form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DEMO_NOW, daysSince, demoActivities, demoLeads, formatCurrency, getLeadActivities, timeAgo } from "@/lib/demo-data";
+import { daysSince, formatCurrency, getLeadActivities, timeAgo } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 import {
   LEAD_PRIORITIES,
   LEAD_SOURCES,
   LEAD_STAGES,
   type Lead,
+  type LeadInput,
   type LeadPriority,
   type LeadSource,
   type LeadStage,
@@ -76,31 +81,27 @@ function safeCell(value: string | number): string | number {
   return value;
 }
 
-function rowToLead(row: Record<string, string>, index: number): Lead | null {
-  const company = (row.company ?? "").trim();
-  const contactName = (row.contactname ?? row.contact ?? "").trim();
+function rowToLeadInput(row: Record<string, string>): LeadInput | null {
+  const company = (row.company ?? "").trim().slice(0, 200);
+  const contactName = (row.contactname ?? row.contact ?? "").trim().slice(0, 200);
   if (!company || !contactName) return null;
 
   return {
-    id: `lead-import-${Date.now()}-${index}`,
     company,
     contactName,
-    contactRole: (row.contactrole ?? row.title ?? "").trim(),
-    email: (row.email ?? "").trim(),
-    phone: (row.phone ?? "").trim(),
-    website: (row.website ?? "").trim(),
-    industry: (row.industry ?? "").trim(),
-    employees: Math.round(toNumber(row.employees)),
-    dealValue: toNumber(row.dealvalue ?? row.value ?? row.amount),
+    contactRole: (row.contactrole ?? row.title ?? "").trim().slice(0, 200),
+    email: (row.email ?? "").trim().slice(0, 320),
+    phone: (row.phone ?? "").trim().slice(0, 60),
+    website: (row.website ?? "").trim().slice(0, 300),
+    industry: (row.industry ?? "").trim().slice(0, 200),
+    employees: Math.min(10_000_000, Math.round(toNumber(row.employees))),
+    dealValue: Math.min(1_000_000_000, toNumber(row.dealvalue ?? row.value ?? row.amount)),
     stage: pick(row.stage, LEAD_STAGES, "New"),
     priority: pick(row.priority, LEAD_PRIORITIES, "Medium"),
     source: pick(row.source, LEAD_SOURCES, "Website"),
-    aiScore: Math.min(100, Math.max(0, Math.round(toNumber(row.aiscore) || 50))),
     intentSignals: [],
-    owner: (row.owner ?? "Alex Morgan").trim() || "Alex Morgan",
-    notes: (row.notes ?? "").trim(),
-    lastActivityAt: DEMO_NOW.toISOString(),
-    createdAt: DEMO_NOW.toISOString(),
+    owner: (row.owner ?? "").trim().slice(0, 200),
+    notes: (row.notes ?? "").trim().slice(0, 2000),
   };
 }
 
@@ -117,11 +118,19 @@ export default function PipelinePage() {
 }
 
 function PipelineView() {
+  return (
+    <DataGate>
+      <PipelineContent />
+    </DataGate>
+  );
+}
+
+function PipelineContent() {
+  const { leads, activities, now, createLead, createLeads, updateLead, moveLead, deleteLead, addNote } = useCrm();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [leads, setLeads] = useState<Lead[]>(demoLeads);
   const [view, setView] = useState<ViewMode>("kanban");
   const [query, setQuery] = useState(urlQuery);
   const [priorityFilter, setPriorityFilter] = useState<"all" | LeadPriority>("all");
@@ -131,6 +140,9 @@ function PipelineView() {
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Keep the field in sync when the header search navigates here.
   const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
@@ -175,6 +187,41 @@ function PipelineView() {
   }, [filtered, sortKey, sortDirection]);
 
   const selectedLead = leads.find((lead) => lead.id === selectedId) ?? null;
+  const editingLead = leads.find((lead) => lead.id === editingId) ?? null;
+  const deletingLead = leads.find((lead) => lead.id === deletingId) ?? null;
+
+  function openCreate() {
+    setEditingId(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(lead: Lead) {
+    setEditingId(lead.id);
+    setFormOpen(true);
+  }
+
+  async function handleFormSubmit(input: LeadInput) {
+    if (editingLead) {
+      await updateLead(editingLead.id, input);
+      toast.success(`${input.company} updated`);
+    } else {
+      const created = await createLead(input);
+      toast.success(`${created.company} added to ${created.stage}`);
+    }
+    setFormOpen(false);
+  }
+
+  async function handleConfirmDelete() {
+    if (!deletingLead) return;
+    const name = deletingLead.company;
+    await deleteLead(deletingLead.id);
+    if (selectedId === deletingLead.id) {
+      setDrawerOpen(false);
+      setSelectedId(null);
+    }
+    setDeletingId(null);
+    toast.success(`${name} deleted`);
+  }
 
   function openLead(lead: Lead) {
     setSelectedId(lead.id);
@@ -201,17 +248,7 @@ function PipelineView() {
     const { destination, source, draggableId } = result;
     if (!destination || destination.droppableId === source.droppableId) return;
     if (!isLeadStage(destination.droppableId)) return;
-
-    const nextStage = destination.droppableId;
-    const moved = leads.find((lead) => lead.id === draggableId);
-    if (!moved) return;
-
-    setLeads((current) =>
-      current.map((lead) =>
-        lead.id === draggableId ? { ...lead, stage: nextStage, lastActivityAt: DEMO_NOW.toISOString() } : lead,
-      ),
-    );
-    toast.success(`${moved.company} moved to ${nextStage}`);
+    void moveLead(draggableId, destination.droppableId);
   }
 
   function handleExport() {
@@ -270,9 +307,7 @@ function PipelineView() {
       transformHeader: normalizeHeader,
       complete: (results) => {
         const rows = results.data.slice(0, MAX_IMPORT_ROWS);
-        const imported = rows
-          .map((row, index) => rowToLead(row, index))
-          .filter((lead): lead is Lead => lead !== null);
+        const imported = rows.map(rowToLeadInput).filter((lead): lead is LeadInput => lead !== null);
         const skipped = rows.length - imported.length;
 
         if (imported.length === 0) {
@@ -280,11 +315,16 @@ function PipelineView() {
           return;
         }
 
-        setLeads((current) => [...imported, ...current]);
-        toast.success(
-          `Imported ${imported.length} ${imported.length === 1 ? "lead" : "leads"}` +
-            (skipped > 0 ? `. Skipped ${skipped} without a company or contact.` : "."),
-        );
+        createLeads(imported)
+          .then(() => {
+            toast.success(
+              `Imported ${imported.length} ${imported.length === 1 ? "lead" : "leads"}` +
+                (skipped > 0 ? `. Skipped ${skipped} without a company or contact.` : "."),
+            );
+          })
+          .catch((cause: unknown) => {
+            toast.error(cause instanceof Error ? cause.message : "The import could not be saved. Try again.");
+          });
       },
       error: () => {
         toast.error("The file could not be read. Check that it is a valid CSV and try again.");
@@ -324,6 +364,10 @@ function PipelineView() {
             aria-label="Import leads from a CSV file"
             tabIndex={-1}
           />
+          <Button size="sm" onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-500">
+            <Plus className="size-4" aria-hidden />
+            New lead
+          </Button>
           <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
             <Upload className="size-4" aria-hidden />
             Import CSV
@@ -346,6 +390,15 @@ function PipelineView() {
           </Tabs>
         </div>
       </div>
+
+      {leads.length === 0 && (
+        <EmptyWorkspace>
+          <Button onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-500">
+            <Plus className="size-4" aria-hidden />
+            Add your first lead
+          </Button>
+        </EmptyWorkspace>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-72">
@@ -438,7 +491,7 @@ function PipelineView() {
                         )}
                       >
                         {columnLeads.map((lead, index) => {
-                          const idle = lead.stage !== "Won" ? daysSince(lead.lastActivityAt) : 0;
+                          const idle = lead.stage !== "Won" ? daysSince(lead.lastActivityAt, now) : 0;
                           return (
                             <Draggable key={lead.id} draggableId={lead.id} index={index}>
                               {(dragProvided, dragSnapshot) => (
@@ -569,7 +622,7 @@ function PipelineView() {
                     <TableCell className="text-muted-foreground">{lead.source}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{formatCurrency(lead.dealValue)}</TableCell>
                     <TableCell className={cn("text-right font-semibold tabular-nums", scoreClass(lead.aiScore))}>{lead.aiScore}</TableCell>
-                    <TableCell className="text-muted-foreground">{timeAgo(lead.lastActivityAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{timeAgo(lead.lastActivityAt, now)}</TableCell>
                   </TableRow>
                 ))
               )}
@@ -580,9 +633,25 @@ function PipelineView() {
 
       <LeadCopilotDrawer
         lead={selectedLead}
-        activities={selectedLead ? getLeadActivities(selectedLead.id, demoActivities) : []}
+        activities={selectedLead ? getLeadActivities(selectedLead.id, activities) : []}
+        now={now}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
+        onEdit={openEdit}
+        onDelete={(lead) => setDeletingId(lead.id)}
+        onAddNote={addNote}
+      />
+
+      <LeadFormDialog open={formOpen} onOpenChange={setFormOpen} lead={editingLead} onSubmit={handleFormSubmit} />
+
+      <ConfirmDeleteDialog
+        open={deletingLead !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingId(null);
+        }}
+        title={deletingLead ? `Delete ${deletingLead.company}?` : "Delete lead?"}
+        description="This permanently removes the lead and its activity history. It cannot be undone."
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

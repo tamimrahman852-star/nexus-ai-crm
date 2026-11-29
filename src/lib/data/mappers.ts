@@ -1,0 +1,172 @@
+import type {
+  Activity,
+  ActivityType,
+  AutomationAction,
+  AutomationRule,
+  AutomationTrigger,
+  Lead,
+  LeadPatch,
+  LeadPriority,
+  LeadSource,
+  LeadStage,
+  NewActivity,
+  NewRule,
+  RulePatch,
+} from "@/types/crm";
+
+// ─── Row shapes returned by PostgREST (snake_case) ──────────────
+export interface LeadRow {
+  id: string;
+  company: string;
+  contact_name: string;
+  contact_role: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  industry: string | null;
+  employees: number | null;
+  deal_value: number | string;
+  stage: LeadStage;
+  priority: LeadPriority;
+  source: LeadSource;
+  ai_score: number;
+  intent_signals: string[] | null;
+  owner_name: string | null;
+  notes: string | null;
+  last_activity_at: string;
+  created_at: string;
+}
+
+export interface ActivityRow {
+  id: string;
+  lead_id: string;
+  type: ActivityType;
+  title: string;
+  description: string | null;
+  created_at: string;
+}
+
+export interface RuleRow {
+  id: string;
+  name: string;
+  description: string | null;
+  trigger_type: AutomationTrigger;
+  trigger_value: number | string | null;
+  action_type: AutomationAction;
+  is_active: boolean;
+  runs_count: number;
+  last_run_at: string | null;
+}
+
+export function rowToLead(row: LeadRow): Lead {
+  return {
+    id: row.id,
+    company: row.company,
+    contactName: row.contact_name,
+    contactRole: row.contact_role ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    website: row.website ?? "",
+    industry: row.industry ?? "",
+    employees: row.employees ?? 0,
+    dealValue: Number(row.deal_value),
+    stage: row.stage,
+    priority: row.priority,
+    source: row.source,
+    aiScore: row.ai_score,
+    intentSignals: row.intent_signals ?? [],
+    owner: row.owner_name ?? "",
+    notes: row.notes ?? "",
+    lastActivityAt: row.last_activity_at,
+    createdAt: row.created_at,
+  };
+}
+
+const LEAD_COLUMNS: Record<keyof LeadPatch | "createdAt", string> = {
+  company: "company",
+  contactName: "contact_name",
+  contactRole: "contact_role",
+  email: "email",
+  phone: "phone",
+  website: "website",
+  industry: "industry",
+  employees: "employees",
+  dealValue: "deal_value",
+  stage: "stage",
+  priority: "priority",
+  source: "source",
+  aiScore: "ai_score",
+  intentSignals: "intent_signals",
+  owner: "owner_name",
+  notes: "notes",
+  lastActivityAt: "last_activity_at",
+  createdAt: "created_at",
+};
+
+/** Converts camelCase fields to database columns, skipping undefined values. */
+export function leadToRow(patch: LeadPatch & { createdAt?: string }): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    const column = LEAD_COLUMNS[key as keyof typeof LEAD_COLUMNS];
+    if (column) row[column] = value;
+  }
+  return row;
+}
+
+export function rowToActivity(row: ActivityRow): Activity {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    type: row.type,
+    title: row.title,
+    description: row.description ?? "",
+    createdAt: row.created_at,
+  };
+}
+
+export function activityToRow(input: NewActivity): Record<string, unknown> {
+  const row: Record<string, unknown> = {
+    lead_id: input.leadId,
+    type: input.type,
+    title: input.title,
+    description: input.description,
+  };
+  if (input.createdAt) row.created_at = input.createdAt;
+  return row;
+}
+
+export function rowToRule(row: RuleRow): AutomationRule {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? "",
+    triggerType: row.trigger_type,
+    triggerValue: row.trigger_value === null ? null : Number(row.trigger_value),
+    actionType: row.action_type,
+    isActive: row.is_active,
+    runsCount: row.runs_count,
+    lastRunAt: row.last_run_at,
+  };
+}
+
+export function ruleToRow(input: NewRule): Record<string, unknown> {
+  return {
+    name: input.name,
+    description: input.description,
+    trigger_type: input.triggerType,
+    trigger_value: input.triggerValue,
+    action_type: input.actionType,
+    is_active: input.isActive,
+  };
+}
+
+export function rulePatchToRow(patch: RulePatch): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (patch.isActive !== undefined) row.is_active = patch.isActive;
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.description !== undefined) row.description = patch.description;
+  if (patch.runsCount !== undefined) row.runs_count = patch.runsCount;
+  if (patch.lastRunAt !== undefined) row.last_run_at = patch.lastRunAt;
+  return row;
+}

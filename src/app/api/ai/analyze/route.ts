@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { analyze } from "@/lib/ai/engine";
+import { getSession } from "@/lib/auth/session";
 import { analyzeRequestSchema } from "@/lib/ai/schemas";
 
 
@@ -27,6 +28,11 @@ function isRateLimited(key: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  // Only signed-in users and guest-demo visitors may call the AI endpoint.
+  if (!(await getSession())) {
+    return NextResponse.json({ error: "Sign in or open the guest demo to use AI features." }, { status: 401 });
+  }
+
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (isRateLimited(forwarded || "anonymous")) {
     return NextResponse.json({ error: "Too many requests. Wait a minute and try again." }, { status: 429 });

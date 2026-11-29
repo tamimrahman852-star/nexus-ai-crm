@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRightLeft,
   Check,
   Copy,
   FileText,
   Mail,
+  Pencil,
   Phone,
   RefreshCw,
+  Trash2,
   Sparkles,
   Users,
   Workflow,
@@ -39,8 +41,13 @@ import {
 interface LeadCopilotDrawerProps {
   lead: Lead | null;
   activities: Activity[];
+  /** The clock used for "3d ago" labels: the fixed demo date for guests, the real time for accounts. */
+  now: Date;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onEdit?: (lead: Lead) => void;
+  onDelete?: (lead: Lead) => void;
+  onAddNote?: (leadId: string, text: string) => Promise<void>;
 }
 
 const ACTIVITY_ICON: Record<ActivityType, LucideIcon> = {
@@ -127,12 +134,14 @@ async function requestAnalysis(body: AiAnalyzeRequest, signal: AbortSignal): Pro
   return data as AiAnalyzeResponse;
 }
 
-export function LeadCopilotDrawer({ lead, activities, open, onOpenChange }: LeadCopilotDrawerProps) {
+export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, onEdit, onDelete, onAddNote }: LeadCopilotDrawerProps) {
   const [tone, setTone] = useState<EmailTone>("Professional");
   const [scoreState, setScoreState] = useState<ScoreState | null>(null);
   const [emailState, setEmailState] = useState<EmailState | null>(null);
   const [copied, setCopied] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [noteText, setNoteText] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
 
   const leadId = lead?.id ?? null;
 
@@ -225,6 +234,20 @@ export function LeadCopilotDrawer({ lead, activities, open, onOpenChange }: Lead
     }
   }, [subject, body]);
 
+  async function handleAddNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lead || !onAddNote || !noteText.trim()) return;
+    setNoteSaving(true);
+    try {
+      await onAddNote(lead.id, noteText);
+      setNoteText("");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The note could not be saved. Try again.");
+    } finally {
+      setNoteSaving(false);
+    }
+  }
+
   if (!lead) return null;
 
   const shownScore = score?.score ?? lead.aiScore;
@@ -244,6 +267,22 @@ export function LeadCopilotDrawer({ lead, activities, open, onOpenChange }: Lead
             <Badge variant="outline">{lead.priority} priority</Badge>
             <span className="text-sm font-semibold tabular-nums">{formatCurrency(lead.dealValue)}</span>
           </div>
+          {(onEdit || onDelete) && (
+            <div className="mt-2 flex gap-2">
+              {onEdit && (
+                <Button variant="outline" size="sm" onClick={() => onEdit(lead)}>
+                  <Pencil className="size-4" aria-hidden />
+                  Edit
+                </Button>
+              )}
+              {onDelete && (
+                <Button variant="outline" size="sm" onClick={() => onDelete(lead)} className="text-destructive hover:text-destructive">
+                  <Trash2 className="size-4" aria-hidden />
+                  Delete
+                </Button>
+              )}
+            </div>
+          )}
         </SheetHeader>
 
         <div className="space-y-6 px-4 pb-8">
@@ -346,6 +385,21 @@ export function LeadCopilotDrawer({ lead, activities, open, onOpenChange }: Lead
             <h3 id="copilot-timeline" className="text-sm font-semibold">
               Activity timeline
             </h3>
+            {onAddNote && (
+              <form onSubmit={handleAddNote} className="flex gap-2">
+                <Input
+                  value={noteText}
+                  onChange={(event) => setNoteText(event.target.value)}
+                  placeholder="Log a call, meeting, or note"
+                  aria-label="Add a note to the timeline"
+                  maxLength={1000}
+                  disabled={noteSaving}
+                />
+                <Button type="submit" variant="outline" disabled={noteSaving || !noteText.trim()}>
+                  Add note
+                </Button>
+              </form>
+            )}
             {timeline.length === 0 ? (
               <p className="text-sm text-muted-foreground">No activity yet. Log a call or send the email above to get started.</p>
             ) : (
@@ -359,7 +413,7 @@ export function LeadCopilotDrawer({ lead, activities, open, onOpenChange }: Lead
                       </span>
                       <div className="flex items-baseline justify-between gap-2">
                         <p className="text-sm font-medium">{activity.title}</p>
-                        <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(activity.createdAt)}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(activity.createdAt, now)}</span>
                       </div>
                       <p className="mt-0.5 text-sm text-muted-foreground">{activity.description}</p>
                     </li>
