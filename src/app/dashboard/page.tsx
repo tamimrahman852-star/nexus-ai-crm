@@ -104,14 +104,17 @@ export default function DashboardOverviewPage() {
 }
 
 function OverviewContent() {
-  const { leads, activities, now, mode } = useCrm();
+  const { leads, activities, tasks, now, mode } = useCrm();
+  const openTasks = tasks
+    .filter((task) => !task.isDone)
+    .sort((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"))
+    .slice(0, 5);
 
   const kpis = useMemo(() => getDashboardKpis(leads), [leads]);
   const sourceStats = useMemo(() => getLeadSourceStats(leads).sort((a, b) => b.leads - a.leads), [leads]);
   const recent = useMemo(() => getRecentAiActivities(6, leads, activities), [leads, activities]);
   const revenue = useMemo(() => (mode === "guest" ? demoRevenueForecast : buildRevenueSeries(leads, now)), [mode, leads, now]);
-  const wonCount = leads.filter((lead) => lead.stage === "Won").length;
-
+  
   if (leads.length === 0) {
     return (
       <EmptyWorkspace>
@@ -134,7 +137,7 @@ function OverviewContent() {
         <KpiCard
           label="Win rate"
           value={`${kpis.winRate}%`}
-          hint={`${wonCount} of ${leads.length} leads won`}
+          hint={kpis.wonCount + kpis.lostCount === 0 ? "No closed deals yet" : `${kpis.wonCount} won, ${kpis.lostCount} lost`}
           icon={Trophy}
         />
         <KpiCard
@@ -233,7 +236,8 @@ function OverviewContent() {
         </Card>
       </section>
 
-      <Card>
+      <section className="grid gap-4 lg:grid-cols-5">
+      <Card className="lg:col-span-3">
         <CardHeader>
           <CardTitle>Recent AI activities</CardTitle>
           <CardDescription>Insights and automation runs from the last few days. Select one to open the lead in the pipeline.</CardDescription>
@@ -276,6 +280,34 @@ function OverviewContent() {
           </ul>
         </CardContent>
       </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Open tasks</CardTitle>
+            <CardDescription>The next things to do, soonest first.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {openTasks.length === 0 ? (
+              <p className="py-4 text-sm text-muted-foreground">Nothing to do. Add a task from a lead or the Tasks page.</p>
+            ) : (
+              <ul className="divide-y">
+                {openTasks.map((task) => (
+                  <li key={task.id} className="py-2.5">
+                    <p className="text-sm font-medium">{task.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {task.dueAt ? `Due ${new Date(task.dueAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: mode === "guest" ? "UTC" : undefined })}` : "No due date"}
+                      {task.createdByRule ? " · created by automation" : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/dashboard/tasks" className="mt-3 inline-block text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400">
+              View all tasks
+            </Link>
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }

@@ -13,8 +13,9 @@ import type {
   LeadSource,
   LeadSourceStat,
   RevenuePoint,
+  Task,
 } from "@/types/crm";
-import { LEAD_SOURCES } from "@/types/crm";
+import { LEAD_SOURCES, isOpenStage } from "@/types/crm";
 
 /** Fixed "now" for the demo workspace. */
 export const DEMO_NOW = new Date("2026-11-27T09:00:00Z");
@@ -24,6 +25,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** ISO timestamp for N days (optionally + hours) before DEMO_NOW. */
 function ago(days: number, hours = 0): string {
   return new Date(DEMO_NOW.getTime() - days * DAY_MS - hours * 60 * 60 * 1000).toISOString();
+}
+
+/** ISO timestamp for N days after DEMO_NOW (negative for the past). */
+function ahead(days: number, hours = 0): string {
+  return new Date(DEMO_NOW.getTime() + days * DAY_MS + hours * 60 * 60 * 1000).toISOString();
 }
 
 /** Whole days between an ISO timestamp and DEMO_NOW. */
@@ -40,7 +46,7 @@ export function formatCurrency(value: number, compact = false): string {
   }).format(value);
 }
 
-// ─── Leads (18 companies) ───────────────────────────────────────
+// ─── Leads (20 companies) ───────────────────────────────────────
 export const demoLeads: Lead[] = [
   {
     id: "lead-001",
@@ -450,6 +456,48 @@ export const demoLeads: Lead[] = [
     lastActivityAt: ago(18),
     createdAt: ago(55),
   },
+  {
+    id: "lead-019",
+    company: "Granite Capital",
+    contactName: "Mark Ellison",
+    contactRole: "Managing Director",
+    email: "mark.ellison@granitecapital.com",
+    phone: "+1 (203) 555-0176",
+    website: "granitecapital.com",
+    industry: "Financial Services",
+    employees: 410,
+    dealValue: 52000,
+    stage: "Lost",
+    priority: "Medium",
+    source: "Cold Outreach",
+    aiScore: 22,
+    intentSignals: ["Chose a competitor after the pricing review"],
+    owner: "Jordan Lee",
+    notes: "Lost on price. Revisit if their contract with the incumbent is not renewed.",
+    lastActivityAt: ago(20),
+    createdAt: ago(70),
+  },
+  {
+    id: "lead-020",
+    company: "Willow Hospitality",
+    contactName: "Nadia Rahman",
+    contactRole: "Head of Operations",
+    email: "nadia.rahman@willowhospitality.com",
+    phone: "+1 (404) 555-0162",
+    website: "willowhospitality.com",
+    industry: "Hospitality",
+    employees: 300,
+    dealValue: 24000,
+    stage: "Lost",
+    priority: "Low",
+    source: "Website",
+    aiScore: 18,
+    intentSignals: ["Budget frozen for the rest of the year"],
+    owner: "Alex Morgan",
+    notes: "Interested, but the budget was frozen. Check back next quarter.",
+    lastActivityAt: ago(16),
+    createdAt: ago(48),
+  },
 ];
 
 // ─── Activities ─────────────────────────────────────────────────
@@ -535,6 +583,8 @@ const activitySeeds: ActivitySeed[] = [
   ["lead-016", "note", "Rollout planning", "Phase one covers 60 reps; phase two in Q2.", 7],
   ["lead-017", "stage_change", "Closed won", "Partner-led close with co-marketing commitment.", 14],
   ["lead-018", "stage_change", "Closed won", "Converted after a successful two-week pilot.", 18],
+  ["lead-019", "stage_change", "Closed lost", "Chose a competitor after the pricing review.", 20],
+  ["lead-020", "stage_change", "Closed lost", "Budget frozen for the rest of the year.", 16],
 ];
 
 export const demoActivities: Activity[] = activitySeeds.map(
@@ -558,8 +608,9 @@ export const demoAutomationRules: AutomationRule[] = [
     triggerValue: 3,
     actionType: "draft_followup",
     isActive: true,
-    runsCount: 42,
-    lastRunAt: ago(0, 6),
+    runsCount: 0,
+    lastRunAt: null,
+    createdAt: ago(60),
   },
   {
     id: "rule-002",
@@ -569,8 +620,9 @@ export const demoAutomationRules: AutomationRule[] = [
     triggerValue: 10000,
     actionType: "flag_high_priority",
     isActive: true,
-    runsCount: 27,
-    lastRunAt: ago(1),
+    runsCount: 0,
+    lastRunAt: null,
+    createdAt: ago(60),
   },
   {
     id: "rule-003",
@@ -580,30 +632,97 @@ export const demoAutomationRules: AutomationRule[] = [
     triggerValue: 85,
     actionType: "notify_owner",
     isActive: true,
-    runsCount: 15,
-    lastRunAt: ago(0, 5),
+    runsCount: 0,
+    lastRunAt: null,
+    createdAt: ago(60),
   },
   {
     id: "rule-004",
-    name: "Round-robin assign new leads",
-    description: "Assign each new inbound lead to the next available sales rep.",
+    name: "Create a task for every new lead",
+    description: "When a new lead is added, create a follow-up task due the next day.",
     triggerType: "new_lead",
     triggerValue: null,
-    actionType: "assign_owner",
-    isActive: false,
+    actionType: "create_task",
+    isActive: true,
     runsCount: 0,
     lastRunAt: null,
+    createdAt: ago(60),
   },
   {
     id: "rule-005",
     name: "Draft proposal follow-up",
-    description: "When a lead enters Proposal Sent, draft a check-in email for 48 hours later.",
+    description: "When a lead enters Proposal Sent, draft a check-in email.",
     triggerType: "stage_entered",
     triggerValue: null,
     actionType: "draft_followup",
     isActive: false,
-    runsCount: 9,
-    lastRunAt: ago(12),
+    runsCount: 0,
+    lastRunAt: null,
+    createdAt: ago(60),
+  },
+];
+
+// ─── Tasks ──────────────────────────────────────────────────────
+export const demoTasks: Task[] = [
+  {
+    id: "task-001",
+    leadId: "lead-001",
+    title: "Send the security questionnaire to Northwind",
+    notes: "Their IT lead asked for the SOC 2 summary and the DPA.",
+    dueAt: ahead(1),
+    priority: "High",
+    isDone: false,
+    doneAt: null,
+    createdAt: ago(2),
+    createdByRule: null,
+  },
+  {
+    id: "task-002",
+    leadId: "lead-005",
+    title: "Prepare the ROI model for Orbit Financial",
+    notes: "",
+    dueAt: ahead(2),
+    priority: "High",
+    isDone: false,
+    doneAt: null,
+    createdAt: ago(3),
+    createdByRule: null,
+  },
+  {
+    id: "task-003",
+    leadId: "lead-006",
+    title: "Check in with the Fernhill Health COO",
+    notes: "No reply since the case studies.",
+    dueAt: ahead(-1),
+    priority: "Medium",
+    isDone: false,
+    doneAt: null,
+    createdAt: ago(6),
+    createdByRule: null,
+  },
+  {
+    id: "task-004",
+    leadId: null,
+    title: "Update the pricing sheet for next quarter",
+    notes: "",
+    dueAt: ahead(5),
+    priority: "Low",
+    isDone: false,
+    doneAt: null,
+    createdAt: ago(4),
+    createdByRule: null,
+  },
+  {
+    id: "task-005",
+    leadId: "lead-014",
+    title: "Book the onboarding kickoff with Cobalt",
+    notes: "",
+    dueAt: ahead(-3),
+    priority: "Medium",
+    isDone: true,
+    doneAt: ago(3),
+    createdAt: ago(8),
+    createdByRule: null,
   },
 ];
 
@@ -622,12 +741,16 @@ export const demoRevenueForecast: RevenuePoint[] = [
 ];
 
 export function getDashboardKpis(leads: Lead[] = demoLeads): DashboardKpis {
-  const active = leads.filter((lead) => lead.stage !== "Won");
-  const won = leads.filter((lead) => lead.stage === "Won");
+  const active = leads.filter((lead) => isOpenStage(lead.stage));
+  const wonCount = leads.filter((lead) => lead.stage === "Won").length;
+  const lostCount = leads.filter((lead) => lead.stage === "Lost").length;
+  const closed = wonCount + lostCount;
 
   return {
     totalPipelineValue: active.reduce((sum, lead) => sum + lead.dealValue, 0),
-    winRate: leads.length === 0 ? 0 : Math.round((won.length / leads.length) * 100),
+    winRate: closed === 0 ? 0 : Math.round((wonCount / closed) * 100),
+    wonCount,
+    lostCount,
     activeLeads: active.length,
     highIntentLeads: active.filter((lead) => lead.aiScore >= 80).length,
   };

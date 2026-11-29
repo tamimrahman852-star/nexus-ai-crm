@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Zap } from "lucide-react";
+import { Loader2, Play, Plus, Trash2, Zap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useCrm } from "@/components/crm/crm-provider";
 import { DataGate } from "@/components/crm/data-gate";
 import { daysSince, formatCurrency, timeAgo } from "@/lib/demo-data";
-import type { AutomationAction, AutomationRule, AutomationTrigger, Lead, NewRule } from "@/types/crm";
+import { isOpenStage, type AutomationAction, type AutomationRule, type AutomationTrigger, type Lead, type NewRule } from "@/types/crm";
 
 const BUILDER_TRIGGERS: { value: AutomationTrigger; label: string; unit: string | null; defaultValue: number }[] = [
   { value: "idle_days", label: "Lead is idle for more than…", unit: "days", defaultValue: 3 },
@@ -26,7 +26,7 @@ const ACTIONS: { value: AutomationAction; label: string }[] = [
   { value: "draft_followup", label: "Draft a follow-up email" },
   { value: "flag_high_priority", label: "Flag as High Priority" },
   { value: "notify_owner", label: "Notify the deal owner" },
-  { value: "assign_owner", label: "Assign to the next rep" },
+  { value: "create_task", label: "Create a follow-up task" },
 ];
 
 const ACTION_LABEL: Record<AutomationAction, string> = {
@@ -35,7 +35,11 @@ const ACTION_LABEL: Record<AutomationAction, string> = {
   notify_owner: "Notify the deal owner",
   assign_owner: "Assign to the next rep",
   move_stage: "Move to the next stage",
+  create_task: "Create a follow-up task",
 };
+
+/** Actions the engine performs for real. Older rules with other actions are kept but never run. */
+const RUNNABLE_ACTIONS = new Set<AutomationAction>(["draft_followup", "flag_high_priority", "notify_owner", "create_task"]);
 
 function describeTrigger(rule: Pick<AutomationRule, "triggerType" | "triggerValue">): string {
   const value = rule.triggerValue ?? 0;
@@ -53,21 +57,24 @@ function describeTrigger(rule: Pick<AutomationRule, "triggerType" | "triggerValu
   }
 }
 
-/** Which leads a rule would act on right now. */
+/** Which open leads currently satisfy a rule's trigger. Mirrors the engine in supabase/migrations. */
 function matchLeads(rule: AutomationRule, leads: Lead[], now: Date): Lead[] {
   const value = rule.triggerValue ?? 0;
-  switch (rule.triggerType) {
-    case "idle_days":
-      return leads.filter((lead) => lead.stage !== "Won" && daysSince(lead.lastActivityAt, now) > value);
-    case "deal_value_over":
-      return leads.filter((lead) => lead.stage !== "Won" && lead.dealValue > value);
-    case "score_over":
-      return leads.filter((lead) => lead.stage !== "Won" && lead.aiScore > value);
-    case "new_lead":
-      return leads.filter((lead) => lead.stage === "New");
-    case "stage_entered":
-      return leads.filter((lead) => lead.stage === "Proposal Sent");
-  }
+  return leads.filter((lead) => {
+    if (!isOpenStage(lead.stage)) return false;
+    switch (rule.triggerType) {
+      case "idle_days":
+        return daysSince(lead.lastActivityAt, now) > value;
+      case "deal_value_over":
+        return lead.dealValue > value;
+      case "score_over":
+        return lead.aiScore > value;
+      case "new_lead":
+        return lead.stage === "New" && new Date(lead.createdAt).getTime() >= new Date(rule.createdAt).getTime();
+      case "stage_entered":
+        return lead.stage === "Proposal Sent";
+    }
+  });
 }
 
 export default function AutomationsPage() {
@@ -85,7 +92,8 @@ export default function AutomationsPage() {
 }
 
 function AutomationsContent() {
-  const { rules, leads, now, createRule, toggleRule, deleteRule } = useCrm();
+  const { rules, leads, runs, now, createRule, toggleRule, deleteRule, runAutomationsNow } = useCrm();
+  const [running, setRunning] = useState(false);
 
   const [triggerType, setTriggerType] = useState<AutomationTrigger>("idle_days");
   const [threshold, setThreshold] = useState("3");
@@ -105,6 +113,22 @@ function AutomationsContent() {
   const leadsAffected = new Set(
     rules.filter((rule) => rule.isActive).flatMap((rule) => (matches.get(rule.id) ?? []).map((lead) => lead.id)),
   ).size;
+
+  async function handleRunNow() {
+    setRunning(true);
+    try {
+      const fired = await runAutomationsNow();
+      toast.success(
+        fired === 0
+          ? "Nothing new to do. Every matching lead was already handled."
+          : `Ran ${fired} ${fired === 1 ? "action" : "actions"}. Check the bell, Tasks, and each lead's timeline.`,
+      );
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The rules could not be run. Try again.");
+    } finally {
+      setRunning(false);
+    }
+  }
 
   async function handleToggle(rule: AutomationRule, isActive: boolean) {
     try {
@@ -176,6 +200,21 @@ function AutomationsContent() {
           </Card>
         ))}
       </section>
+
+      <Card>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-medium">Run rules now</p>
+            <p className="text-sm text-muted-foreground">
+              Rules also run on their own every 15 minutes in the database. Each rule acts once per lead and situation, so running twice never duplicates work.
+            </p>
+          </div>
+          <Button onClick={handleRunNow} disabled={running || activeCount === 0} className="shrink-0 bg-indigo-600 text-white hover:bg-indigo-500">
+            {running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />}
+            Run all active rules
+          </Button>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -263,6 +302,8 @@ function AutomationsContent() {
 
         {rules.map((rule) => {
           const matched = matches.get(rule.id) ?? [];
+          const handledLeadIds = new Set(runs.filter((run) => run.ruleId === rule.id).map((run) => run.leadId));
+          const waiting = matched.filter((lead) => !handledLeadIds.has(lead.id)).length;
           const visible = matched.slice(0, 4);
           const extra = matched.length - visible.length;
           return (
@@ -284,7 +325,9 @@ function AutomationsContent() {
 
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     <span className="text-xs text-muted-foreground">
-                      {matched.length === 0 ? "No leads match right now" : `Matches ${matched.length} ${matched.length === 1 ? "lead" : "leads"}:`}
+                      {matched.length === 0
+                        ? "No leads match right now"
+                        : `Matches ${matched.length} ${matched.length === 1 ? "lead" : "leads"}${rule.isActive && RUNNABLE_ACTIONS.has(rule.actionType) ? ` (${waiting} waiting to run)` : ""}:`}
                     </span>
                     {visible.map((lead) => (
                       <Badge key={lead.id} variant="outline" className="font-normal">
@@ -294,6 +337,9 @@ function AutomationsContent() {
                     {extra > 0 && <span className="text-xs text-muted-foreground">+{extra} more</span>}
                   </div>
 
+                  {!RUNNABLE_ACTIONS.has(rule.actionType) && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400">This action is not supported yet, so the rule will not run. Delete it and create a new one.</p>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {rule.runsCount} runs · {rule.lastRunAt ? `last ran ${timeAgo(rule.lastRunAt, now)}` : "has not run yet"}
                   </p>
@@ -315,6 +361,37 @@ function AutomationsContent() {
           );
         })}
       </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent runs</CardTitle>
+          <CardDescription>What the engine actually did, newest first.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {runs.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing has run yet. Select &quot;Run all active rules&quot; to try it.</p>
+          ) : (
+            <ul className="divide-y">
+              {runs.slice(0, 10).map((run) => {
+                const rule = rules.find((item) => item.id === run.ruleId);
+                const lead = leads.find((item) => item.id === run.leadId);
+                return (
+                  <li key={run.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-medium">{rule?.name ?? "Deleted rule"}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        on {lead?.company ?? "a deleted lead"}: {ACTION_LABEL[run.actionType].toLowerCase()}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(run.createdAt, now)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

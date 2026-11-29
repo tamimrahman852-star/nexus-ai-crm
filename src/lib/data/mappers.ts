@@ -3,6 +3,7 @@ import type {
   ActivityType,
   AutomationAction,
   AutomationRule,
+  AutomationRun,
   AutomationTrigger,
   Lead,
   LeadPatch,
@@ -11,7 +12,11 @@ import type {
   LeadStage,
   NewActivity,
   NewRule,
+  NewTask,
+  Notification,
   RulePatch,
+  Task,
+  TaskPatch,
 } from "@/types/crm";
 
 // ─── Row shapes returned by PostgREST (snake_case) ──────────────
@@ -56,6 +61,38 @@ export interface RuleRow {
   is_active: boolean;
   runs_count: number;
   last_run_at: string | null;
+  created_at: string;
+}
+
+export interface TaskRow {
+  id: string;
+  lead_id: string | null;
+  title: string;
+  notes: string | null;
+  due_at: string | null;
+  priority: LeadPriority;
+  is_done: boolean;
+  done_at: string | null;
+  created_by_rule: string | null;
+  created_at: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  lead_id: string | null;
+  rule_id: string | null;
+  title: string;
+  body: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface RunRow {
+  id: string;
+  rule_id: string;
+  lead_id: string;
+  action_type: AutomationAction;
+  created_at: string;
 }
 
 export function rowToLead(row: LeadRow): Lead {
@@ -147,6 +184,7 @@ export function rowToRule(row: RuleRow): AutomationRule {
     isActive: row.is_active,
     runsCount: row.runs_count,
     lastRunAt: row.last_run_at,
+    createdAt: row.created_at,
   };
 }
 
@@ -169,4 +207,64 @@ export function rulePatchToRow(patch: RulePatch): Record<string, unknown> {
   if (patch.runsCount !== undefined) row.runs_count = patch.runsCount;
   if (patch.lastRunAt !== undefined) row.last_run_at = patch.lastRunAt;
   return row;
+}
+
+export function rowToTask(row: TaskRow): Task {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    title: row.title,
+    notes: row.notes ?? "",
+    dueAt: row.due_at,
+    priority: row.priority,
+    isDone: row.is_done,
+    doneAt: row.done_at,
+    createdAt: row.created_at,
+    createdByRule: row.created_by_rule,
+  };
+}
+
+export function taskToRow(input: NewTask): Record<string, unknown> {
+  return {
+    lead_id: input.leadId,
+    title: input.title,
+    notes: input.notes ?? "",
+    due_at: input.dueAt,
+    priority: input.priority,
+  };
+}
+
+export function taskPatchToRow(patch: TaskPatch): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (patch.title !== undefined) row.title = patch.title;
+  if (patch.notes !== undefined) row.notes = patch.notes;
+  if (patch.dueAt !== undefined) row.due_at = patch.dueAt;
+  if (patch.priority !== undefined) row.priority = patch.priority;
+  if (patch.isDone !== undefined) {
+    row.is_done = patch.isDone;
+    row.done_at = patch.isDone ? new Date().toISOString() : null;
+  }
+  return row;
+}
+
+export function rowToNotification(row: NotificationRow): Notification {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    ruleId: row.rule_id,
+    title: row.title,
+    body: row.body ?? "",
+    isRead: row.is_read,
+    createdAt: row.created_at,
+  };
+}
+
+export function rowToRun(row: RunRow): AutomationRun {
+  return {
+    id: row.id,
+    ruleId: row.rule_id,
+    leadId: row.lead_id,
+    actionType: row.action_type,
+    createdAt: row.created_at,
+  };
 }

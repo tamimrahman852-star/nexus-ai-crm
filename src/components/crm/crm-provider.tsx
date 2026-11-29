@@ -6,11 +6,11 @@ import { toast } from "sonner";
 import { createDemoRepository } from "@/lib/data/demo-repository";
 import type { CrmRepository } from "@/lib/data/repository";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
-import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads } from "@/lib/demo-data";
+import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads, demoTasks } from "@/lib/demo-data";
 import { leadToInput } from "@/lib/lead-form";
 import { estimateLeadScore } from "@/lib/scoring";
 import { getBrowserClient } from "@/lib/supabase/client";
-import type { Activity, AutomationRule, Lead, LeadInput, LeadStage, NewRule } from "@/types/crm";
+import type { Activity, AutomationRule, AutomationRun, Lead, LeadInput, LeadStage, NewRule, NewTask, Notification, Task } from "@/types/crm";
 
 export type CrmMode = "guest" | "user";
 type Status = "loading" | "ready" | "error";
@@ -23,6 +23,9 @@ interface CrmContextValue {
   leads: Lead[];
   activities: Activity[];
   rules: AutomationRule[];
+  tasks: Task[];
+  notifications: Notification[];
+  runs: AutomationRun[];
   reload: () => void;
   createLead: (input: LeadInput) => Promise<Lead>;
   createLeads: (inputs: LeadInput[]) => Promise<Lead[]>;
@@ -33,6 +36,13 @@ interface CrmContextValue {
   createRule: (input: NewRule) => Promise<void>;
   toggleRule: (id: string, isActive: boolean) => Promise<void>;
   deleteRule: (id: string) => Promise<void>;
+  createTask: (input: NewTask) => Promise<void>;
+  toggleTask: (id: string, isDone: boolean) => Promise<void>;
+  deleteTask: (id: string) => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  /** Runs every active rule once and returns how many actions were performed. */
+  runAutomationsNow: () => Promise<number>;
   seedSampleData: () => Promise<void>;
 }
 
@@ -60,6 +70,9 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
   const [leads, setLeads] = useState<Lead[]>(isGuest ? demoLeads : []);
   const [activities, setActivities] = useState<Activity[]>(isGuest ? demoActivities : []);
   const [rules, setRules] = useState<AutomationRule[]>(isGuest ? demoAutomationRules : []);
+  const [tasks, setTasks] = useState<Task[]>(isGuest ? demoTasks : []);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [status, setStatus] = useState<Status>(isGuest ? "ready" : repository ? "loading" : "error");
   const [error, setError] = useState<string | null>(
     !isGuest && !repository ? "Supabase is not configured for this deployment." : null,
@@ -81,6 +94,9 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
         setLeads(data.leads);
         setActivities(data.activities);
         setRules(data.rules);
+        setTasks(data.tasks);
+        setNotifications(data.notifications);
+        setRuns(data.runs);
         setLoadedAt(Date.now());
         setError(null);
         setStatus("ready");
@@ -95,6 +111,30 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
       cancelled = true;
     };
   }, [isGuest, repository, reloadKey]);
+
+  const applyData = useCallback((data: Awaited<ReturnType<CrmRepository["loadAll"]>>) => {
+    setLeads(data.leads);
+    setActivities(data.activities);
+    setRules(data.rules);
+    setTasks(data.tasks);
+    setNotifications(data.notifications);
+    setRuns(data.runs);
+    setLoadedAt(Date.now());
+  }, []);
+
+  // Automations also run on a schedule inside the database, so quietly pick up new notifications and tasks.
+  useEffect(() => {
+    if (isGuest || !repository || status !== "ready") return;
+    const timer = window.setInterval(() => {
+      repository
+        .loadAll()
+        .then(applyData)
+        .catch(() => {
+          // A failed background refresh is not worth interrupting the user for.
+        });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [isGuest, repository, status, applyData]);
 
   const reload = useCallback(() => {
     setStatus("loading");
@@ -261,6 +301,75 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
     [requireRepository],
   );
 
+  const createTask = useCallback(
+    async (input: NewTask) => {
+      const repo = requireRepository();
+      const created = await repo.createTasks([input]);
+      setTasks((current) => [...created, ...current]);
+    },
+    [requireRepository],
+  );
+
+  const toggleTask = useCallback(
+    async (id: string, isDone: boolean) => {
+      const repo = requireRepository();
+      const previous = tasks.find((task) => task.id === id);
+      setTasks((current) => current.map((task) => (task.id === id ? { ...task, isDone, doneAt: isDone ? stamp() : null } : task)));
+      try {
+        const saved = await repo.updateTask(id, { isDone });
+        setTasks((current) => current.map((task) => (task.id === id ? saved : task)));
+      } catch (cause) {
+        if (previous) setTasks((current) => current.map((task) => (task.id === id ? previous : task)));
+        throw cause;
+      }
+    },
+    [requireRepository, stamp, tasks],
+  );
+
+  const deleteTask = useCallback(
+    async (id: string) => {
+      const repo = requireRepository();
+      await repo.deleteTask(id);
+      setTasks((current) => current.filter((task) => task.id !== id));
+    },
+    [requireRepository],
+  );
+
+  const markNotificationRead = useCallback(
+    async (id: string) => {
+      const repo = requireRepository();
+      setNotifications((current) => current.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
+      try {
+        await repo.markNotificationsRead([id]);
+      } catch (cause) {
+        setNotifications((current) => current.map((item) => (item.id === id ? { ...item, isRead: false } : item)));
+        throw cause;
+      }
+    },
+    [requireRepository],
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    const repo = requireRepository();
+    const unread = notifications.filter((item) => !item.isRead).map((item) => item.id);
+    if (unread.length === 0) return;
+    setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+    try {
+      await repo.markNotificationsRead("all");
+    } catch (cause) {
+      setNotifications((current) => current.map((item) => (unread.includes(item.id) ? { ...item, isRead: false } : item)));
+      throw cause;
+    }
+  }, [notifications, requireRepository]);
+
+  const runAutomationsNow = useCallback(async (): Promise<number> => {
+    const repo = requireRepository();
+    const fired = await repo.runAutomations();
+    // The engine changes leads, activities, tasks, notifications, and counters, so reload everything.
+    applyData(await repo.loadAll());
+    return fired;
+  }, [applyData, requireRepository]);
+
   const seedSampleData = useCallback(async () => {
     const repo = requireRepository();
     // Shift the sample timeline so "3 days ago" stays "3 days ago" for real accounts.
@@ -288,6 +397,15 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
     );
     setActivities((current) => [...createdActivities, ...current]);
 
+    const createdTasks = await repo.createTasks(
+      demoTasks.flatMap((task) => {
+        const leadId = task.leadId ? idByDemoId.get(task.leadId) : null;
+        if (task.leadId && !leadId) return [];
+        return [{ leadId: leadId ?? null, title: task.title, notes: task.notes, dueAt: task.dueAt ? shift(task.dueAt) : null, priority: task.priority }];
+      }),
+    );
+    setTasks((current) => [...createdTasks, ...current]);
+
     if (rules.length === 0) {
       const createdRules = await repo.createRules(
         demoAutomationRules.map((rule) => ({
@@ -312,6 +430,9 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
       leads,
       activities,
       rules,
+      tasks,
+      notifications,
+      runs,
       reload,
       createLead,
       createLeads,
@@ -322,9 +443,15 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
       createRule,
       toggleRule,
       deleteRule,
+      createTask,
+      toggleTask,
+      deleteTask,
+      markNotificationRead,
+      markAllNotificationsRead,
+      runAutomationsNow,
       seedSampleData,
     }),
-    [mode, now, status, error, leads, activities, rules, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, seedSampleData],
+    [mode, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
   );
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;

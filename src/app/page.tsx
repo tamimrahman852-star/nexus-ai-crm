@@ -56,7 +56,7 @@ const FEATURES: Feature[] = [
 const STEPS = [
   {
     title: "Bring in your leads",
-    body: "Add leads one by one, import a CSV, or load 18 sample B2B accounts. Accounts are stored in your own private database.",
+    body: "Add leads one by one, import a CSV, or load 20 sample B2B accounts. Accounts are stored in your own private database.",
   },
   {
     title: "Let the AI read the signals",

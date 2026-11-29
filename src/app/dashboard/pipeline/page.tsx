@@ -21,6 +21,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { daysSince, formatCurrency, getLeadActivities, timeAgo } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 import {
+  isOpenStage,
   LEAD_PRIORITIES,
   LEAD_SOURCES,
   LEAD_STAGES,
@@ -43,6 +44,7 @@ const STAGE_DOT: Record<LeadStage, string> = {
   Qualified: "bg-indigo-500",
   "Proposal Sent": "bg-amber-500",
   Won: "bg-emerald-500",
+  Lost: "bg-rose-500",
 };
 
 const PRIORITY_STYLE: Record<LeadPriority, string> = {
@@ -491,7 +493,7 @@ function PipelineContent() {
                         )}
                       >
                         {columnLeads.map((lead, index) => {
-                          const idle = lead.stage !== "Won" ? daysSince(lead.lastActivityAt, now) : 0;
+                          const idle = isOpenStage(lead.stage) ? daysSince(lead.lastActivityAt, now) : 0;
                           return (
                             <Draggable key={lead.id} draggableId={lead.id} index={index}>
                               {(dragProvided, dragSnapshot) => (

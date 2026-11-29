@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Bell,
+  CheckSquare,
   LogOut,
   UserPlus,
   Check,
@@ -32,6 +34,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useCrm } from "@/components/crm/crm-provider";
+import { timeAgo } from "@/lib/demo-data";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { GUEST_COOKIE } from "@/lib/auth/constants";
 import { getBrowserClient } from "@/lib/supabase/client";
@@ -47,6 +51,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
+  { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
 
@@ -76,11 +81,13 @@ interface SidebarContentProps {
   pathname: string;
   workspace: Workspace;
   workspaces: Workspace[];
+  /** Small count pills keyed by nav href, such as overdue tasks. */
+  badges: Record<string, number>;
   onWorkspaceChange: (workspace: Workspace) => void;
   onNavigate?: () => void;
 }
 
-function SidebarContent({ collapsed, pathname, workspace, workspaces, onWorkspaceChange, onNavigate }: SidebarContentProps) {
+function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, onWorkspaceChange, onNavigate }: SidebarContentProps) {
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-14 items-center border-b px-3", collapsed ? "justify-center" : "gap-2")}>
@@ -139,7 +146,7 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, onWorkspac
               title={collapsed ? item.label : undefined}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500",
+                "relative flex items-center rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500",
                 collapsed ? "justify-center" : "gap-3",
                 active
                   ? "bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
@@ -149,6 +156,15 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, onWorkspac
               <item.icon className="size-4 shrink-0" aria-hidden />
               {!collapsed && <span>{item.label}</span>}
               {collapsed && <span className="sr-only">{item.label}</span>}
+              {(badges[item.href] ?? 0) > 0 &&
+                (collapsed ? (
+                  <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-500" aria-hidden />
+                ) : (
+                  <span className="ml-auto rounded-full bg-red-500/15 px-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                    {badges[item.href]}
+                    <span className="sr-only"> overdue</span>
+                  </span>
+                ))}
             </Link>
           );
         })}
@@ -186,6 +202,10 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { tasks, now } = useCrm();
+  const overdueTasks = tasks.filter((task) => !task.isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < now.getTime()).length;
+  const badges: Record<string, number> = { "/dashboard/tasks": overdueTasks };
+
   const workspaces = workspacesFor(mode, userName);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>(workspaces[0].id);
   const workspace = workspaces.find((item) => item.id === selectedWorkspaceId) ?? workspaces[0];
@@ -250,6 +270,7 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
           pathname={pathname}
           workspace={workspace}
           workspaces={workspaces}
+          badges={badges}
           onWorkspaceChange={(item) => setSelectedWorkspaceId(item.id)}
         />
       </aside>
@@ -266,6 +287,7 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
             pathname={pathname}
             workspace={workspace}
             workspaces={workspaces}
+            badges={badges}
             onWorkspaceChange={(item) => setSelectedWorkspaceId(item.id)}
             onNavigate={() => setMobileOpen(false)}
           />
@@ -312,6 +334,7 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
           </form>
 
           <div className="flex items-center gap-1">
+            <NotificationBell />
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -363,5 +386,60 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
         <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       </div>
     </div>
+  );
+}
+
+function NotificationBell() {
+  const router = useRouter();
+  const { notifications, leads, now, markNotificationRead, markAllNotificationsRead } = useCrm();
+  const unread = notifications.filter((item) => !item.isRead).length;
+  const latest = notifications.slice(0, 8);
+
+  function openNotification(id: string, leadId: string | null, wasRead: boolean) {
+    if (!wasRead) void markNotificationRead(id).catch(() => undefined);
+    const company = leadId ? leads.find((lead) => lead.id === leadId)?.company : undefined;
+    router.push(company ? `/dashboard/pipeline?q=${encodeURIComponent(company)}` : "/dashboard/pipeline");
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
+          <Bell className="size-4" />
+          {unread > 0 && (
+            <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-4 text-white">
+              {unread > 9 ? "9+" : unread}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80">
+        <div className="flex items-center justify-between px-2 py-1.5">
+          <span className="text-sm font-medium">Notifications</span>
+          {unread > 0 && (
+            <button type="button" onClick={() => void markAllNotificationsRead().catch(() => undefined)} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+              Mark all read
+            </button>
+          )}
+        </div>
+        <DropdownMenuSeparator />
+        {latest.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            No notifications yet. Rules that notify you will show up here.
+          </p>
+        ) : (
+          latest.map((item) => (
+            <DropdownMenuItem key={item.id} onSelect={() => openNotification(item.id, item.leadId, item.isRead)} className="items-start">
+              <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.isRead ? "bg-transparent" : "bg-indigo-500")} aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{item.title}</span>
+                <span className="block text-xs text-muted-foreground">{item.body}</span>
+                <span className="block text-xs text-muted-foreground">{timeAgo(item.createdAt, now)}</span>
+              </span>
+            </DropdownMenuItem>
+          ))
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

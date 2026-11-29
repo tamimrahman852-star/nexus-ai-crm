@@ -1,4 +1,4 @@
-import type { Lead, RevenuePoint } from "@/types/crm";
+import { isOpenStage, type Lead, type RevenuePoint } from "@/types/crm";
 
 /**
  * Builds the revenue chart from real leads:
@@ -6,7 +6,7 @@ import type { Lead, RevenuePoint } from "@/types/crm";
  * - forecast: for the current and next months, the open pipeline weighted by AI score, spread over three months
  */
 export function buildRevenueSeries(leads: Lead[], now: Date): RevenuePoint[] {
-  const open = leads.filter((lead) => lead.stage !== "Won");
+  const open = leads.filter((lead) => isOpenStage(lead.stage));
   const weightedPerMonth = open.reduce((sum, lead) => sum + (lead.dealValue * lead.aiScore) / 100, 0) / 3;
 
   const points: RevenuePoint[] = [];

@@ -6,6 +6,7 @@ const STAGE_BASE: Record<Lead["stage"], number> = {
   Qualified: 60,
   "Proposal Sent": 72,
   Won: 92,
+  Lost: 5,
 };
 
 /**

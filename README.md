@@ -17,11 +17,14 @@ With no environment variables at all, the guest demo works out of the box.
 
 - **Authentication**: email and password sign-up and login (Supabase Auth), email-confirmation callback, sign-out, and a server-side gate on every dashboard route.
 - **Full CRUD on leads**: create, edit, and delete leads in PostgreSQL through a validated form; drag a card to change its stage (optimistic, rolled back if the database refuses it); import and export CSV; log notes on a lead's timeline.
-- **Persisted automations**: create, toggle, and delete rules, each showing which leads it matches right now.
+- **A real automation engine**: rules run inside PostgreSQL, on a schedule (every 15 minutes with pg_cron) and on demand with **Run all active rules**. Actions are real: write a follow-up draft to the lead's timeline, set priority to High, notify the owner, or create a follow-up task. Each rule acts once per lead and situation, skips Won and Lost deals, and keeps a run history.
+- **Won and Lost stages**: the win rate is Won / (Won + Lost), and forecasts only use open deals.
+- **Tasks**: a Tasks page (overdue, today, upcoming, completed), tasks on each lead, and an overdue badge in the sidebar. Rules can create tasks for you.
+- **Notifications**: a bell in the header shows what the automations did, with unread counts and mark-as-read.
 - **Lead Copilot drawer**: 0 to 100 AI score gauge, three buying-intent insights, a recommended next step, an activity timeline, and an outreach email generator (Professional, Concise, Consultative) with one-click copy.
 - **Executive overview**: KPI cards, revenue forecast, lead-source chart, and recent AI activity, computed from your real data.
 - **AI engine**: Gemini or OpenAI with strict JSON validation, and an offline fallback so the product never breaks when a key is missing or a provider fails.
-- **Sample data on demand**: a new account can load the 18 sample companies with one click.
+- **Sample data on demand**: a new account can load 20 sample companies, tasks, and rules with one click.
 - Light and dark themes, keyboard-accessible drag and drop, collapsible sidebar, responsive layout.
 
 ## Tech stack
@@ -125,6 +128,27 @@ Then run the workflow once from the repo's **Actions** tab (**Apply Supabase mig
 
 To change the database later, add a **new** file such as `supabase/migrations/20261201000000_add_tags.sql` and push. Never edit a migration that has already been applied.
 
+## Automation engine
+
+Rules are rows in `automation_rules`. The engine (`supabase/migrations/..._tasks_notifications_automation_engine.sql`) is a PostgreSQL function, so it works for every user without a server to keep running.
+
+| Trigger | Matches open leads where |
+| --- | --- |
+| Idle for more than N days | the last real contact is older than N days (automation activity does not count as contact) |
+| Deal value over X | the deal value is above X |
+| AI score above N | the score is above N |
+| New lead | the lead is still New and was created after the rule |
+| Enters Proposal Sent | the lead is in Proposal Sent |
+
+| Action | What it does |
+| --- | --- |
+| Draft a follow-up email | writes a ready-to-copy draft into the lead's timeline |
+| Flag as High Priority | sets the lead's priority to High |
+| Notify the deal owner | adds a notification (the bell in the header) |
+| Create a follow-up task | adds a task due tomorrow, linked to the lead |
+
+Scheduling uses `pg_cron`. In Supabase it is available under **Database → Extensions**; the migration enables it when it can and otherwise the rules still run whenever someone selects **Run all active rules**. Guest mode runs the same rules in memory.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
@@ -162,7 +186,8 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 
 ## Known limits
 
-- Password reset and social login are not included.
+- Password reset, social login, teams, and sending real email are not included yet.
+- A rule fires once per lead per situation (an idle lead can fire again after new real contact and a new quiet spell). "Assign to the next rep" needs teams and is not offered yet.
 - The AI score for leads you create is a transparent heuristic (stage, signals, deal size, priority, source). The drawer can still request a deeper read from the AI engine.
 - Real-time sync across browser tabs is not implemented; reload to see changes made elsewhere.
 

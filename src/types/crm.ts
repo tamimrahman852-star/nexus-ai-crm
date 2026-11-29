@@ -2,8 +2,13 @@
 // NexusAI CRM — shared domain types
 // ═══════════════════════════════════════════════════════════════
 
-export const LEAD_STAGES = ["New", "Contacted", "Qualified", "Proposal Sent", "Won"] as const;
+export const LEAD_STAGES = ["New", "Contacted", "Qualified", "Proposal Sent", "Won", "Lost"] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
+
+/** A deal is "open" until it is won or lost. Automations and forecasts only act on open deals. */
+export function isOpenStage(stage: LeadStage): boolean {
+  return stage !== "Won" && stage !== "Lost";
+}
 
 export const LEAD_PRIORITIES = ["Low", "Medium", "High"] as const;
 export type LeadPriority = (typeof LEAD_PRIORITIES)[number];
@@ -77,7 +82,8 @@ export type AutomationAction =
   | "flag_high_priority"
   | "notify_owner"
   | "assign_owner"
-  | "move_stage";
+  | "move_stage"
+  | "create_task";
 
 export interface AutomationRule {
   id: string;
@@ -91,6 +97,41 @@ export interface AutomationRule {
   runsCount: number;
   /** ISO 8601 or null if never run */
   lastRunAt: string | null;
+  /** ISO 8601. "New lead" rules only apply to leads created after the rule. */
+  createdAt: string;
+}
+
+export interface Task {
+  id: string;
+  leadId: string | null;
+  title: string;
+  notes: string;
+  /** ISO 8601 or null when there is no due date */
+  dueAt: string | null;
+  priority: LeadPriority;
+  isDone: boolean;
+  doneAt: string | null;
+  createdAt: string;
+  /** Set when an automation rule created the task */
+  createdByRule: string | null;
+}
+
+export interface Notification {
+  id: string;
+  leadId: string | null;
+  ruleId: string | null;
+  title: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface AutomationRun {
+  id: string;
+  ruleId: string;
+  leadId: string;
+  actionType: AutomationAction;
+  createdAt: string;
 }
 
 // ─── Analytics ──────────────────────────────────────────────────
@@ -108,7 +149,10 @@ export interface LeadSourceStat {
 
 export interface DashboardKpis {
   totalPipelineValue: number;
+  /** Won / (Won + Lost), as a whole percent. 0 when nothing has closed yet. */
   winRate: number;
+  wonCount: number;
+  lostCount: number;
   activeLeads: number;
   highIntentLeads: number;
 }
@@ -201,3 +245,13 @@ export interface NewRule {
 }
 
 export type RulePatch = Partial<Pick<AutomationRule, "isActive" | "name" | "description" | "runsCount" | "lastRunAt">>;
+
+export interface NewTask {
+  leadId: string | null;
+  title: string;
+  notes?: string;
+  dueAt: string | null;
+  priority: LeadPriority;
+}
+
+export type TaskPatch = Partial<Pick<Task, "title" | "notes" | "dueAt" | "priority" | "isDone">>;

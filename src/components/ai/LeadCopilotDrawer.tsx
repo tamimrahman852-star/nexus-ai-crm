@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useCrm } from "@/components/crm/crm-provider";
 import { formatCurrency, timeAgo } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 import {
@@ -142,6 +143,10 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   const [reloadKey, setReloadKey] = useState(0);
   const [noteText, setNoteText] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
+  const { tasks, createTask, toggleTask, mode } = useCrm();
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDue, setTaskDue] = useState("");
+  const [taskSaving, setTaskSaving] = useState(false);
 
   const leadId = lead?.id ?? null;
 
@@ -248,7 +253,29 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
     }
   }
 
+  async function handleAddTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lead || !taskTitle.trim()) return;
+    setTaskSaving(true);
+    try {
+      await createTask({
+        leadId: lead.id,
+        title: taskTitle.trim().slice(0, 300),
+        dueAt: taskDue ? new Date(mode === "guest" ? `${taskDue}T12:00:00Z` : `${taskDue}T17:00:00`).toISOString() : null,
+        priority: lead.priority,
+      });
+      setTaskTitle("");
+      setTaskDue("");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The task could not be saved. Try again.");
+    } finally {
+      setTaskSaving(false);
+    }
+  }
+
   if (!lead) return null;
+
+  const leadTasks = tasks.filter((task) => task.leadId === lead.id);
 
   const shownScore = score?.score ?? lead.aiScore;
   const shownLabel = score?.label ?? (lead.aiScore >= 80 ? "Hot" : lead.aiScore >= 60 ? "Warm" : "Cold");
@@ -379,6 +406,54 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
                 Regenerate
               </Button>
             </div>
+          </section>
+
+          <section aria-labelledby="copilot-tasks" className="space-y-3">
+            <h3 id="copilot-tasks" className="text-sm font-semibold">
+              Tasks
+            </h3>
+            <form onSubmit={handleAddTask} className="flex flex-wrap gap-2">
+              <Input
+                value={taskTitle}
+                onChange={(event) => setTaskTitle(event.target.value)}
+                placeholder="Add a follow-up task"
+                aria-label="Task title"
+                maxLength={300}
+                disabled={taskSaving}
+                className="min-w-40 flex-1"
+              />
+              <Input type="date" value={taskDue} onChange={(event) => setTaskDue(event.target.value)} aria-label="Task due date" disabled={taskSaving} className="w-40" />
+              <Button type="submit" variant="outline" disabled={taskSaving || !taskTitle.trim()}>
+                Add task
+              </Button>
+            </form>
+            {leadTasks.length > 0 && (
+              <ul className="space-y-2">
+                {leadTasks.map((task) => (
+                  <li key={task.id} className="flex items-center gap-2.5 text-sm">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={task.isDone}
+                      aria-label={task.isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+                      onClick={() => void toggleTask(task.id, !task.isDone).catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Could not update the task."))}
+                      className={cn(
+                        "grid size-5 shrink-0 place-items-center rounded border outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        task.isDone ? "border-indigo-600 bg-indigo-600 text-white" : "border-input hover:border-indigo-500",
+                      )}
+                    >
+                      {task.isDone && <Check className="size-3.5" aria-hidden />}
+                    </button>
+                    <span className={cn("flex-1", task.isDone && "text-muted-foreground line-through")}>{task.title}</span>
+                    {task.dueAt && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {new Date(task.dueAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: mode === "guest" ? "UTC" : undefined })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section aria-labelledby="copilot-timeline" className="space-y-3">
