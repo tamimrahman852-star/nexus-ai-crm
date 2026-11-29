@@ -1,0 +1,5 @@
+# Minimal Supabase CLI config. Used by the GitHub Action that applies migrations.
+project_id = "nexus-ai-crm"
+
+[db]
+major_version = 17

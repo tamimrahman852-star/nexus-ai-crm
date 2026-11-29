@@ -20,7 +20,7 @@ const MAX_ACTIVITIES = 1000;
 function fail(action: string, error: PostgrestError): never {
   // Row Level Security violations and missing tables are the two most common setup mistakes.
   if (error.code === "42P01" || error.message.includes("schema cache")) {
-    throw new Error(`${action} failed because the database tables are missing. Run supabase/schema.sql in the Supabase SQL Editor.`);
+    throw new Error(`${action} failed because the database tables are missing. Apply the files in supabase/migrations (see the README).`);
   }
   if (error.code === "42501") {
     throw new Error(`${action} was blocked by database security. Sign in again and try once more.`);

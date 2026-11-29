@@ -76,7 +76,8 @@ src/
     ├── data/                         Repository interface, in-memory and Supabase implementations
     ├── ai/                           Engine, offline engine, schemas
     └── demo-data.ts, scoring.ts, analytics.ts, lead-form.ts
-supabase/schema.sql                   Tables, indexes, triggers, RLS policies
+supabase/migrations/                  Tables, indexes, triggers, RLS policies (applied automatically)
+.github/workflows/supabase-migrate.yml  Applies new migrations on every push to main
 ```
 
 ## Getting started
@@ -96,7 +97,7 @@ Open http://localhost:3000 and select **Explore live demo**. That works immediat
 ## Supabase setup (real accounts and saved data)
 
 1. **Create a project** at https://supabase.com.
-2. **Create the tables.** Open **SQL Editor**, paste all of `supabase/schema.sql`, and run it. It is safe to run again.
+2. **Create the tables.** Either set up automatic updates (next section, recommended), or open **SQL Editor**, paste all of `supabase/migrations/20261129000000_initial_schema.sql`, and run it. It is safe to run again.
 3. **Add your keys.** In **Project Settings → API**, copy the Project URL and the `anon` (or publishable) key into `.env.local`:
    ```
    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
@@ -107,6 +108,22 @@ Open http://localhost:3000 and select **Explore live demo**. That works immediat
 6. Restart `npm run dev`, then **Sign up**, create a lead, and refresh: it is still there.
 
 Row Level Security is enabled on every table, so a signed-in user can only read and change their own rows, even though the anon key is public. Only the public URL and anon key are used; the service-role key is never needed.
+
+## Automatic database updates
+
+A GitHub Action (`.github/workflows/supabase-migrate.yml`) applies new files from `supabase/migrations/` to your Supabase project every time you push to `main`. Vercel redeploys the app from the same push, so code and database stay in step.
+
+One-time setup, in GitHub → your repo → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Where to get it |
+| --- | --- |
+| `SUPABASE_PROJECT_ID` | The part of your project URL before `.supabase.co` |
+| `SUPABASE_ACCESS_TOKEN` | Supabase → Account (top-right avatar) → **Access Tokens** → Generate new token |
+| `SUPABASE_DB_PASSWORD` | The database password you chose when creating the project (Project Settings → Database → Reset database password if you forgot it) |
+
+Then run the workflow once from the repo's **Actions** tab (**Apply Supabase migrations → Run workflow**). Until the secrets exist, the workflow skips itself and does not fail.
+
+To change the database later, add a **new** file such as `supabase/migrations/20261201000000_add_tags.sql` and push. Never edit a migration that has already been applied.
 
 ## Environment variables
 
@@ -139,7 +156,7 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 
 - Dashboard access is checked in the server layout as well as in the proxy.
 - The guest cookie only unlocks the in-memory demo. It carries no database access.
-- All database access goes through Row Level Security; policies are in `supabase/schema.sql`.
+- All database access goes through Row Level Security; policies are in `supabase/migrations/`.
 - The AI endpoint requires a user or guest session, limits request size, rate-limits per IP, and validates both input and model output. The in-memory limiter is per instance; use a shared store such as Upstash Redis for a global limit.
 - Redirect targets after login are restricted to same-site paths.
 

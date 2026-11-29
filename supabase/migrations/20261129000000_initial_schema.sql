@@ -1,9 +1,9 @@
 -- ═══════════════════════════════════════════════════════════════
--- NexusAI CRM — PostgreSQL schema for Supabase
--- Run in Supabase Dashboard → SQL Editor (safe to run more than once)
+-- NexusAI CRM — initial PostgreSQL schema for Supabase
+-- Applied automatically by .github/workflows/supabase-migrate.yml on every push to main.
+-- You can also paste it into Supabase Dashboard → SQL Editor. Safe to run more than once.
 --
--- Existing projects created from an earlier version of this file: run the
--- "Upgrade" block at the bottom once to add the new columns.
+-- Never edit a migration that has already been applied. Add a new file instead.
 -- ═══════════════════════════════════════════════════════════════
 
 create extension if not exists "pgcrypto";
@@ -202,7 +202,3 @@ drop trigger if exists activities_touch_lead on public.activities;
 create trigger activities_touch_lead
   after insert on public.activities
   for each row execute function public.touch_lead_last_activity();
-
--- ─── Upgrade (only needed if you ran an earlier version of this file) ──
-alter table public.leads add column if not exists owner_name text not null default '';
-alter table public.leads alter column email set default '';
