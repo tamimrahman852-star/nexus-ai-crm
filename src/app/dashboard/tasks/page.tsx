@@ -37,7 +37,7 @@ export default function TasksPage() {
 }
 
 function TasksContent() {
-  const { tasks, leads, now, mode, createTask, toggleTask, deleteTask } = useCrm();
+  const { tasks, leads, now, mode, canWrite, createTask, toggleTask, deleteTask } = useCrm();
 
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -125,6 +125,7 @@ function TasksContent() {
           aria-checked={task.isDone}
           aria-label={task.isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
           onClick={() => void handleToggle(task)}
+          disabled={!canWrite}
           className={cn(
             "mt-0.5 grid size-5 shrink-0 place-items-center rounded border outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
             task.isDone ? "border-indigo-600 bg-indigo-600 text-white" : "border-input hover:border-indigo-500",
@@ -149,9 +150,11 @@ function TasksContent() {
         <Badge variant="outline" className={cn("hidden font-normal sm:inline-flex", PRIORITY_STYLE[task.priority])}>
           {task.priority}
         </Badge>
-        <Button variant="ghost" size="icon" onClick={() => void handleDelete(task)} aria-label={`Delete task ${task.title}`}>
-          <Trash2 className="size-4" aria-hidden />
-        </Button>
+        {canWrite && (
+          <Button variant="ghost" size="icon" onClick={() => void handleDelete(task)} aria-label={`Delete task ${task.title}`}>
+            <Trash2 className="size-4" aria-hidden />
+          </Button>
+        )}
       </li>
     );
   }
@@ -172,6 +175,10 @@ function TasksContent() {
 
   return (
     <div className="space-y-6">
+      {!canWrite && (
+        <p className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground">You have view-only access to this workspace, so tasks are read-only.</p>
+      )}
+      {canWrite && (
       <Card>
         <CardHeader>
           <CardTitle>New task</CardTitle>
@@ -233,6 +240,7 @@ function TasksContent() {
           </form>
         </CardContent>
       </Card>
+      )}
 
       <div className="space-y-6">
         {openCount === 0 && (

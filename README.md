@@ -18,6 +18,9 @@ With no environment variables at all, the guest demo works out of the box.
 - **Authentication**: email and password sign-up and login (Supabase Auth), email-confirmation callback, sign-out, and a server-side gate on every dashboard route.
 - **Full CRUD on leads**: create, edit, and delete leads in PostgreSQL through a validated form; drag a card to change its stage (optimistic, rolled back if the database refuses it); import and export CSV; log notes on a lead's timeline.
 - **A real automation engine**: rules run inside PostgreSQL, on a schedule (every 15 minutes with pg_cron) and on demand with **Run all active rules**. Actions are real: write a follow-up draft to the lead's timeline, set priority to High, notify the owner, or create a follow-up task. Each rule acts once per lead and situation, skips Won and Lost deals, and keeps a run history.
+- **Team workspaces with roles**: every account starts with a personal workspace and can create more. Invite teammates as Admin, Sales, or Viewer (invite links are single-use, tied to one email, and expire after 7 days). Leads can be assigned to a teammate, and the pipeline filters by assignee.
+- **Audit log**: owners and admins see who created, moved, assigned, or deleted leads, changed rules, invited people, or changed roles.
+- **Realtime**: changes by teammates (and by scheduled automations) appear without refreshing, through Supabase Realtime with a one-minute fallback.
 - **Won and Lost stages**: the win rate is Won / (Won + Lost), and forecasts only use open deals.
 - **Tasks**: a Tasks page (overdue, today, upcoming, completed), tasks on each lead, and an overdue badge in the sidebar. Rules can create tasks for you.
 - **Notifications**: a bell in the header shows what the automations did, with unread counts and mark-as-read.
@@ -146,8 +149,28 @@ Rules are rows in `automation_rules`. The engine (`supabase/migrations/..._tasks
 | Flag as High Priority | sets the lead's priority to High |
 | Notify the deal owner | adds a notification (the bell in the header) |
 | Create a follow-up task | adds a task due tomorrow, linked to the lead |
+| Assign to the next rep | gives an unassigned lead to the teammate with the fewest open leads (viewers are skipped) and notifies them |
 
 Scheduling uses `pg_cron`. In Supabase it is available under **Database → Extensions**; the migration enables it when it can and otherwise the rules still run whenever someone selects **Run all active rules**. Guest mode runs the same rules in memory.
+
+## Roles
+
+| | Owner | Admin | Sales | Viewer |
+| --- | :-: | :-: | :-: | :-: |
+| See leads, tasks, pipeline, members | yes | yes | yes | yes |
+| Create and edit leads, tasks, notes | yes | yes | yes | no |
+| Run automations | yes | yes | yes | no |
+| Delete leads | all | all | their own | no |
+| Create, change, and delete rules | yes | yes | no | no |
+| Invite, remove members, see the audit log | yes | yes | no | no |
+| Change an admin's role or remove an admin | yes | no | no | no |
+| Delete the workspace | yes | no | no | no |
+
+These rules live in the database (Row Level Security and security-definer functions in `supabase/migrations/..._workspaces_roles_audit.sql`), so they hold even if someone calls the API directly. The interface only hides what a role cannot do.
+
+**Upgrading an existing project:** the migration moves existing leads, tasks, rules, and notifications into a personal workspace owned by their previous owner, so nothing is lost.
+
+**Realtime:** the migration adds the tables to the `supabase_realtime` publication. If you disabled Realtime in your project, enable it under **Database → Replication**.
 
 ## Environment variables
 
@@ -186,8 +209,9 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 
 ## Known limits
 
-- Password reset, social login, teams, and sending real email are not included yet.
-- A rule fires once per lead per situation (an idle lead can fire again after new real contact and a new quiet spell). "Assign to the next rep" needs teams and is not offered yet.
+- Invites are shared as links. Sending them by email, password reset, and social login are not included yet.
+- A rule fires once per lead per situation (an idle lead can fire again after new real contact and a new quiet spell).
+- Realtime delivery needs a live Supabase project and could not be exercised in automated tests here; the one-minute refresh is the fallback.
 - The AI score for leads you create is a transparent heuristic (stage, signals, deal size, priority, source). The drawer can still request a deeper read from the AI engine.
 - Real-time sync across browser tabs is not implemented; reload to see changes made elsewhere.
 

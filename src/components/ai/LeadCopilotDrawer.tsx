@@ -143,7 +143,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   const [reloadKey, setReloadKey] = useState(0);
   const [noteText, setNoteText] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
-  const { tasks, createTask, toggleTask, mode } = useCrm();
+  const { tasks, createTask, toggleTask, mode, canWrite } = useCrm();
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDue, setTaskDue] = useState("");
   const [taskSaving, setTaskSaving] = useState(false);
@@ -412,6 +412,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
             <h3 id="copilot-tasks" className="text-sm font-semibold">
               Tasks
             </h3>
+            {canWrite && (
             <form onSubmit={handleAddTask} className="flex flex-wrap gap-2">
               <Input
                 value={taskTitle}
@@ -427,6 +428,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
                 Add task
               </Button>
             </form>
+            )}
             {leadTasks.length > 0 && (
               <ul className="space-y-2">
                 {leadTasks.map((task) => (
@@ -436,6 +438,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
                       role="checkbox"
                       aria-checked={task.isDone}
                       aria-label={task.isDone ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+                      disabled={!canWrite}
                       onClick={() => void toggleTask(task.id, !task.isDone).catch((cause: unknown) => toast.error(cause instanceof Error ? cause.message : "Could not update the task."))}
                       className={cn(
                         "grid size-5 shrink-0 place-items-center rounded border outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",

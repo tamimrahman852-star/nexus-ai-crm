@@ -1,4 +1,4 @@
-import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads, demoTasks } from "@/lib/demo-data";
+import { DEMO_NOW, GUEST_USER_ID, demoActivities, demoAutomationRules, demoLeads, demoMembers, demoTasks } from "@/lib/demo-data";
 import type { CrmRepository } from "@/lib/data/repository";
 import {
   isOpenStage,
@@ -11,7 +11,8 @@ import {
 } from "@/types/crm";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const ACTIONS_THE_ENGINE_CAN_RUN = new Set(["draft_followup", "flag_high_priority", "notify_owner", "create_task"]);
+const ACTIONS_THE_ENGINE_CAN_RUN = new Set(["draft_followup", "flag_high_priority", "notify_owner", "create_task", "assign_owner"]);
+const TEAM_IS_REAL_ONLY = "Create a free account to manage a real team. The guest demo shows a sample team that cannot be changed.";
 
 function triggerReason(rule: AutomationRule): string {
   const value = rule.triggerValue ?? 0;
@@ -32,6 +33,7 @@ function triggerReason(rule: AutomationRule): string {
 /** Does this open lead satisfy the rule's trigger? Mirrors the SQL engine in supabase/migrations. */
 function leadMatches(rule: AutomationRule, lead: Lead): boolean {
   if (!isOpenStage(lead.stage)) return false;
+  if (rule.actionType === "assign_owner" && lead.assignedTo !== null) return false;
   const value = rule.triggerValue ?? 0;
   switch (rule.triggerType) {
     case "idle_days":
@@ -53,6 +55,7 @@ export function createDemoRepository(): CrmRepository {
   let activities: Activity[] = [...demoActivities];
   let rules: AutomationRule[] = [...demoAutomationRules];
   let tasks: Task[] = [...demoTasks];
+  const members = [...demoMembers];
   let notifications: Notification[] = [];
   let runs: AutomationRun[] = [];
   const handled = new Set<string>();
@@ -70,6 +73,7 @@ export function createDemoRepository(): CrmRepository {
         tasks: [...tasks],
         notifications: [...notifications],
         runs: [...runs],
+        members: [...members],
       };
     },
 
@@ -77,6 +81,7 @@ export function createDemoRepository(): CrmRepository {
       const created = inputs.map<Lead>((input) => ({
         ...input,
         id: nextId("lead"),
+        createdBy: GUEST_USER_ID,
         createdAt: input.createdAt ?? nowIso(),
         lastActivityAt: input.lastActivityAt ?? nowIso(),
       }));
@@ -200,6 +205,23 @@ export function createDemoRepository(): CrmRepository {
               ...notifications,
             ];
             description = `Owner notified because ${reason}.`;
+          } else if (rule.actionType === "assign_owner") {
+            // The rep with the fewest open leads gets the next one.
+            const reps = members.filter((member) => member.role !== "viewer");
+            const load = (userId: string) => leads.filter((item) => item.assignedTo === userId && isOpenStage(item.stage)).length;
+            const rep = [...reps].sort((a, b) => load(a.userId) - load(b.userId) || a.userId.localeCompare(b.userId))[0];
+            if (rep) {
+              leads = leads.map((item) => (item.id === lead.id ? { ...item, assignedTo: rep.userId, owner: rep.name } : item));
+              if (rep.userId === GUEST_USER_ID) {
+                notifications = [
+                  { id: nextId("note"), leadId: lead.id, ruleId: rule.id, title: "New lead assigned to you", body: `${lead.company} was assigned to you because ${reason}.`, isRead: false, createdAt: nowIso() },
+                  ...notifications,
+                ];
+              }
+              description = `Assigned to ${rep.name} because ${reason}.`;
+            } else {
+              description = "No available rep to assign.";
+            }
           } else {
             const title = `Follow up with ${lead.contactName} at ${lead.company}`;
             tasks = [
@@ -236,6 +258,25 @@ export function createDemoRepository(): CrmRepository {
         }
       }
       return total;
+    },
+
+    async loadAdminData() {
+      return { invites: [], audit: [] };
+    },
+    async createInvite() {
+      throw new Error(TEAM_IS_REAL_ONLY);
+    },
+    async revokeInvite() {
+      throw new Error(TEAM_IS_REAL_ONLY);
+    },
+    async setMemberRole() {
+      throw new Error(TEAM_IS_REAL_ONLY);
+    },
+    async removeMember() {
+      throw new Error(TEAM_IS_REAL_ONLY);
+    },
+    async renameWorkspace() {
+      throw new Error(TEAM_IS_REAL_ONLY);
     },
   };
 }

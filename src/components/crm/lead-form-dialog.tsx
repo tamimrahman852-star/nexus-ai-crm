@@ -8,8 +8,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useCrm } from "@/components/crm/crm-provider";
 import { EMPTY_LEAD_INPUT, leadInputSchema, leadToInput } from "@/lib/lead-form";
 import { LEAD_PRIORITIES, LEAD_SOURCES, LEAD_STAGES, type Lead, type LeadInput, type LeadPriority, type LeadSource, type LeadStage } from "@/types/crm";
+
+const UNASSIGNED = "unassigned";
 
 interface LeadFormDialogProps {
   open: boolean;
@@ -69,6 +72,7 @@ interface LeadFormProps {
 
 function LeadForm({ initial, isEdit, onSubmit, onCancel }: LeadFormProps) {
   const uid = useId();
+  const { members } = useCrm();
   const id = (name: string) => `${uid}-${name}`;
 
   const [company, setCompany] = useState(initial.company);
@@ -83,6 +87,7 @@ function LeadForm({ initial, isEdit, onSubmit, onCancel }: LeadFormProps) {
   const [stage, setStage] = useState<LeadStage>(initial.stage);
   const [priority, setPriority] = useState<LeadPriority>(initial.priority);
   const [source, setSource] = useState<LeadSource>(initial.source);
+  const [assignedTo, setAssignedTo] = useState<string>(initial.assignedTo ?? UNASSIGNED);
   const [signals, setSignals] = useState(initial.intentSignals.join("\n"));
   const [notes, setNotes] = useState(initial.notes);
 
@@ -109,6 +114,7 @@ function LeadForm({ initial, isEdit, onSubmit, onCancel }: LeadFormProps) {
       source,
       intentSignals: signals.split("\n").map((line) => line.trim()).filter(Boolean),
       owner: initial.owner,
+      assignedTo: assignedTo === UNASSIGNED ? null : assignedTo,
       notes,
     };
 
@@ -204,6 +210,23 @@ function LeadForm({ initial, isEdit, onSubmit, onCancel }: LeadFormProps) {
                 {option}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field label="Assigned to" htmlFor={id("assignedTo")} className="sm:col-span-2">
+        <Select value={assignedTo} onValueChange={setAssignedTo}>
+          <SelectTrigger id={id("assignedTo")} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+            {members
+              .filter((member) => member.role !== "viewer" || member.userId === initial.assignedTo)
+              .map((member) => (
+                <SelectItem key={member.userId} value={member.userId}>
+                  {member.name}
+                </SelectItem>
+              ))}
           </SelectContent>
         </Select>
       </Field>

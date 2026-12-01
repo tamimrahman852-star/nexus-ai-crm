@@ -21,6 +21,8 @@ export const leadSchema = z.object({
   aiScore: z.number().min(0).max(100),
   intentSignals: z.array(text(300)).max(20),
   owner: text(200),
+  assignedTo: text(100).nullable(),
+  createdBy: text(100).nullable(),
   notes: text(2000),
   lastActivityAt: text(40),
   createdAt: text(40),

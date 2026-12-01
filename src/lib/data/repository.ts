@@ -1,9 +1,14 @@
 import type {
   Activity,
+  AssignableRole,
+  AuditEntry,
   AutomationRule,
+  Invite,
+  Member,
   AutomationRun,
   Lead,
   LeadPatch,
+  WorkspaceRole,
   NewActivity,
   NewLead,
   NewRule,
@@ -21,6 +26,7 @@ export interface CrmData {
   tasks: Task[];
   notifications: Notification[];
   runs: AutomationRun[];
+  members: Member[];
 }
 
 /** Everything the UI needs from storage. Implemented in memory (guest demo) and on Supabase (real accounts). */
@@ -40,4 +46,13 @@ export interface CrmRepository {
   markNotificationsRead(ids: string[] | "all"): Promise<void>;
   /** Runs the signed-in user's active automation rules once. Returns how many actions were performed. */
   runAutomations(): Promise<number>;
+
+  // ─── Team (the in-memory guest repository refuses these) ──────
+  /** Pending invites and the audit log. Only admins can see them; everyone else gets empty lists. */
+  loadAdminData(): Promise<{ invites: Invite[]; audit: AuditEntry[] }>;
+  createInvite(email: string, role: AssignableRole): Promise<Invite>;
+  revokeInvite(id: string): Promise<void>;
+  setMemberRole(userId: string, role: WorkspaceRole): Promise<void>;
+  removeMember(userId: string): Promise<void>;
+  renameWorkspace(name: string): Promise<void>;
 }

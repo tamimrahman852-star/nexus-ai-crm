@@ -52,7 +52,12 @@ export interface Lead {
   /** 0–100 AI lead score */
   aiScore: number;
   intentSignals: string[];
+  /** Display name of the person responsible for the lead. */
   owner: string;
+  /** User id of the assigned team member, or null when unassigned. */
+  assignedTo: string | null;
+  /** User id of whoever created the lead, or null if that person has since left. */
+  createdBy: string | null;
   notes: string;
   /** ISO 8601 */
   lastActivityAt: string;
@@ -215,6 +220,7 @@ export interface LeadInput {
   source: LeadSource;
   intentSignals: string[];
   owner: string;
+  assignedTo: string | null;
   notes: string;
 }
 
@@ -255,3 +261,49 @@ export interface NewTask {
 }
 
 export type TaskPatch = Partial<Pick<Task, "title" | "notes" | "dueAt" | "priority" | "isDone">>;
+
+// ─── Teams ──────────────────────────────────────────────────────
+export const WORKSPACE_ROLES = ["owner", "admin", "sales", "viewer"] as const;
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
+/** Roles that can be handed out through an invite or a role change. */
+export type AssignableRole = Exclude<WorkspaceRole, "owner">;
+
+export interface Member {
+  userId: string;
+  name: string;
+  email: string;
+  role: WorkspaceRole;
+  joinedAt: string;
+}
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: AssignableRole;
+  token: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  actorName: string;
+  action: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+}
+
+/** What a role may do. The database enforces the same rules; this only decides what the UI shows. */
+export function permissionsFor(role: WorkspaceRole) {
+  return {
+    canWrite: role !== "viewer",
+    isAdmin: role === "owner" || role === "admin",
+    isOwner: role === "owner",
+  };
+}

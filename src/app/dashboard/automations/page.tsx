@@ -27,6 +27,7 @@ const ACTIONS: { value: AutomationAction; label: string }[] = [
   { value: "flag_high_priority", label: "Flag as High Priority" },
   { value: "notify_owner", label: "Notify the deal owner" },
   { value: "create_task", label: "Create a follow-up task" },
+  { value: "assign_owner", label: "Assign to the next rep" },
 ];
 
 const ACTION_LABEL: Record<AutomationAction, string> = {
@@ -39,7 +40,7 @@ const ACTION_LABEL: Record<AutomationAction, string> = {
 };
 
 /** Actions the engine performs for real. Older rules with other actions are kept but never run. */
-const RUNNABLE_ACTIONS = new Set<AutomationAction>(["draft_followup", "flag_high_priority", "notify_owner", "create_task"]);
+const RUNNABLE_ACTIONS = new Set<AutomationAction>(["draft_followup", "flag_high_priority", "notify_owner", "create_task", "assign_owner"]);
 
 function describeTrigger(rule: Pick<AutomationRule, "triggerType" | "triggerValue">): string {
   const value = rule.triggerValue ?? 0;
@@ -62,6 +63,7 @@ function matchLeads(rule: AutomationRule, leads: Lead[], now: Date): Lead[] {
   const value = rule.triggerValue ?? 0;
   return leads.filter((lead) => {
     if (!isOpenStage(lead.stage)) return false;
+    if (rule.actionType === "assign_owner" && lead.assignedTo !== null) return false;
     switch (rule.triggerType) {
       case "idle_days":
         return daysSince(lead.lastActivityAt, now) > value;
@@ -92,7 +94,7 @@ export default function AutomationsPage() {
 }
 
 function AutomationsContent() {
-  const { rules, leads, runs, now, createRule, toggleRule, deleteRule, runAutomationsNow } = useCrm();
+  const { rules, leads, runs, now, canWrite, isAdmin, createRule, toggleRule, deleteRule, runAutomationsNow } = useCrm();
   const [running, setRunning] = useState(false);
 
   const [triggerType, setTriggerType] = useState<AutomationTrigger>("idle_days");
@@ -209,13 +211,18 @@ function AutomationsContent() {
               Rules also run on their own every 15 minutes in the database. Each rule acts once per lead and situation, so running twice never duplicates work.
             </p>
           </div>
-          <Button onClick={handleRunNow} disabled={running || activeCount === 0} className="shrink-0 bg-indigo-600 text-white hover:bg-indigo-500">
+          <Button onClick={handleRunNow} disabled={running || activeCount === 0 || !canWrite} className="shrink-0 bg-indigo-600 text-white hover:bg-indigo-500">
             {running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />}
             Run all active rules
           </Button>
         </CardContent>
       </Card>
 
+      {!isAdmin && (
+        <p className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground">Only owners and admins can create, turn on or off, and delete rules. Everyone with edit access can run them.</p>
+      )}
+
+      {isAdmin && (
       <Card>
         <CardHeader>
           <CardTitle>Build a rule</CardTitle>
@@ -290,6 +297,7 @@ function AutomationsContent() {
           </form>
         </CardContent>
       </Card>
+      )}
 
       <section aria-label="Automation rules" className="space-y-3">
         {rules.length === 0 && (
@@ -348,13 +356,16 @@ function AutomationsContent() {
                 <div className="flex items-center gap-3 sm:flex-col sm:items-end">
                   <Switch
                     checked={rule.isActive}
+                    disabled={!isAdmin}
                     onCheckedChange={(checked) => void handleToggle(rule, checked)}
                     aria-label={`${rule.isActive ? "Turn off" : "Turn on"} ${rule.name}`}
                   />
-                  <Button variant="ghost" size="sm" onClick={() => void handleDelete(rule)} aria-label={`Delete ${rule.name}`}>
-                    <Trash2 className="size-4" aria-hidden />
-                    Delete
-                  </Button>
+                  {isAdmin && (
+                    <Button variant="ghost" size="sm" onClick={() => void handleDelete(rule)} aria-label={`Delete ${rule.name}`}>
+                      <Trash2 className="size-4" aria-hidden />
+                      Delete
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

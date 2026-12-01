@@ -21,6 +21,7 @@ export const leadInputSchema = z.object({
   source: z.enum(LEAD_SOURCES),
   intentSignals: z.array(z.string().trim().min(1).max(300, "Keep each signal under 300 characters")).max(20, "Use at most 20 signals"),
   owner: z.string().trim().max(200),
+  assignedTo: z.string().max(100).nullable(),
   notes: z.string().max(2000, "Keep notes under 2000 characters"),
 });
 
@@ -39,6 +40,7 @@ export const EMPTY_LEAD_INPUT: LeadInput = {
   source: "Website",
   intentSignals: [],
   owner: "",
+  assignedTo: null,
   notes: "",
 };
 
@@ -58,6 +60,7 @@ export function leadToInput(lead: Lead): LeadInput {
     source: lead.source,
     intentSignals: lead.intentSignals,
     owner: lead.owner,
+    assignedTo: lead.assignedTo,
     notes: lead.notes,
   };
 }

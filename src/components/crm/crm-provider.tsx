@@ -6,17 +6,23 @@ import { toast } from "sonner";
 import { createDemoRepository } from "@/lib/data/demo-repository";
 import type { CrmRepository } from "@/lib/data/repository";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
-import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads, demoTasks } from "@/lib/demo-data";
+import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads, demoMembers, demoTasks } from "@/lib/demo-data";
 import { leadToInput } from "@/lib/lead-form";
 import { estimateLeadScore } from "@/lib/scoring";
 import { getBrowserClient } from "@/lib/supabase/client";
-import type { Activity, AutomationRule, AutomationRun, Lead, LeadInput, LeadStage, NewRule, NewTask, Notification, Task } from "@/types/crm";
+import { permissionsFor, type Activity, type AssignableRole, type AuditEntry, type AutomationRule, type AutomationRun, type Invite, type Lead, type LeadInput, type LeadStage, type Member, type NewRule, type NewTask, type Notification, type Task, type WorkspaceRole } from "@/types/crm";
 
 export type CrmMode = "guest" | "user";
 type Status = "loading" | "ready" | "error";
 
 interface CrmContextValue {
   mode: CrmMode;
+  userId: string;
+  workspaceId: string;
+  role: WorkspaceRole;
+  canWrite: boolean;
+  isAdmin: boolean;
+  members: Member[];
   now: Date;
   status: Status;
   error: string | null;
@@ -41,6 +47,12 @@ interface CrmContextValue {
   deleteTask: (id: string) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
+  loadAdminData: () => Promise<{ invites: Invite[]; audit: AuditEntry[] }>;
+  createInvite: (email: string, role: AssignableRole) => Promise<Invite>;
+  revokeInvite: (id: string) => Promise<void>;
+  setMemberRole: (userId: string, role: WorkspaceRole) => Promise<void>;
+  removeMember: (userId: string) => Promise<void>;
+  renameWorkspace: (name: string) => Promise<void>;
   /** Runs every active rule once and returns how many actions were performed. */
   runAutomationsNow: () => Promise<number>;
   seedSampleData: () => Promise<void>;
@@ -54,17 +66,22 @@ function errorMessage(error: unknown, fallback: string): string {
 
 interface CrmProviderProps {
   mode: CrmMode;
+  /** The signed-in user's id (a fixed demo id for guests). */
+  userId: string;
+  workspaceId: string;
+  /** The user's role in this workspace. The database enforces it too. */
+  role: WorkspaceRole;
   /** Display name used as the default owner of new leads. */
   ownerName: string;
   children: ReactNode;
 }
 
-export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
+export function CrmProvider({ mode, userId, workspaceId, role, ownerName, children }: CrmProviderProps) {
   const repository = useMemo<CrmRepository | null>(() => {
     if (mode === "guest") return createDemoRepository();
     const client = getBrowserClient();
-    return client ? createSupabaseRepository(client) : null;
-  }, [mode]);
+    return client ? createSupabaseRepository(client, workspaceId) : null;
+  }, [mode, workspaceId]);
 
   const isGuest = mode === "guest";
   const [leads, setLeads] = useState<Lead[]>(isGuest ? demoLeads : []);
@@ -73,6 +90,7 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
   const [tasks, setTasks] = useState<Task[]>(isGuest ? demoTasks : []);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
+  const [members, setMembers] = useState<Member[]>(isGuest ? demoMembers : []);
   const [status, setStatus] = useState<Status>(isGuest ? "ready" : repository ? "loading" : "error");
   const [error, setError] = useState<string | null>(
     !isGuest && !repository ? "Supabase is not configured for this deployment." : null,
@@ -97,6 +115,7 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
         setTasks(data.tasks);
         setNotifications(data.notifications);
         setRuns(data.runs);
+        setMembers(data.members);
         setLoadedAt(Date.now());
         setError(null);
         setStatus("ready");
@@ -119,8 +138,39 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
     setTasks(data.tasks);
     setNotifications(data.notifications);
     setRuns(data.runs);
+    setMembers(data.members);
     setLoadedAt(Date.now());
   }, []);
+
+  // Realtime: when a teammate (or a scheduled automation) changes something, refetch quietly.
+  // Postgres Changes respects Row Level Security, so this only ever delivers rows the user may see.
+  useEffect(() => {
+    if (isGuest || !repository || status !== "ready") return;
+    const client = getBrowserClient();
+    if (!client) return;
+
+    let timer: number | undefined;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        repository
+          .loadAll()
+          .then(applyData)
+          .catch(() => undefined);
+      }, 400);
+    };
+
+    const channel = client.channel(`workspace:${workspaceId}`);
+    for (const table of ["leads", "activities", "tasks", "notifications", "automation_rules", "workspace_members"]) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `workspace_id=eq.${workspaceId}` }, refresh);
+    }
+    channel.subscribe();
+
+    return () => {
+      window.clearTimeout(timer);
+      void client.removeChannel(channel);
+    };
+  }, [isGuest, repository, status, workspaceId, applyData]);
 
   // Automations also run on a schedule inside the database, so quietly pick up new notifications and tasks.
   useEffect(() => {
@@ -149,13 +199,22 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
 
   const stamp = useCallback(() => (isGuest ? DEMO_NOW : new Date()).toISOString(), [isGuest]);
 
+  /** The display name stored with a lead: the assigned teammate, otherwise the creator. */
+  const ownerFor = useCallback(
+    (input: LeadInput): string => {
+      const assignee = input.assignedTo ? members.find((member) => member.userId === input.assignedTo) : undefined;
+      return assignee?.name ?? (input.owner || ownerName);
+    },
+    [members, ownerName],
+  );
+
   const createLeads = useCallback(
     async (inputs: LeadInput[]): Promise<Lead[]> => {
       const repo = requireRepository();
       const created = await repo.createLeads(
         inputs.map((input) => ({
           ...input,
-          owner: input.owner || ownerName,
+          owner: ownerFor(input),
           aiScore: estimateLeadScore(input),
           createdAt: stamp(),
           lastActivityAt: stamp(),
@@ -180,7 +239,7 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
       }
       return created;
     },
-    [ownerName, requireRepository, stamp],
+    [ownerFor, requireRepository, stamp],
   );
 
   const createLead = useCallback(
@@ -204,7 +263,7 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
     async (id: string, input: LeadInput) => {
       const repo = requireRepository();
       const previous = leads.find((lead) => lead.id === id);
-      const updated = await repo.updateLead(id, { ...input, owner: input.owner || ownerName, aiScore: estimateLeadScore(input) });
+      const updated = await repo.updateLead(id, { ...input, owner: ownerFor(input), aiScore: estimateLeadScore(input) });
       setLeads((current) => current.map((lead) => (lead.id === id ? updated : lead)));
 
       if (previous && previous.stage !== input.stage) {
@@ -215,7 +274,7 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
         }
       }
     },
-    [leads, logActivity, ownerName, requireRepository],
+    [leads, logActivity, ownerFor, requireRepository],
   );
 
   const moveLead = useCallback(
@@ -370,6 +429,28 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
     return fired;
   }, [applyData, requireRepository]);
 
+  const loadAdminData = useCallback(() => requireRepository().loadAdminData(), [requireRepository]);
+  const createInvite = useCallback((email: string, inviteRole: AssignableRole) => requireRepository().createInvite(email, inviteRole), [requireRepository]);
+  const revokeInvite = useCallback((id: string) => requireRepository().revokeInvite(id), [requireRepository]);
+  const renameWorkspace = useCallback((name: string) => requireRepository().renameWorkspace(name), [requireRepository]);
+
+  const setMemberRole = useCallback(
+    async (memberId: string, newRole: WorkspaceRole) => {
+      await requireRepository().setMemberRole(memberId, newRole);
+      setMembers((current) => current.map((member) => (member.userId === memberId ? { ...member, role: newRole } : member)));
+    },
+    [requireRepository],
+  );
+
+  const removeMember = useCallback(
+    async (memberId: string) => {
+      await requireRepository().removeMember(memberId);
+      setMembers((current) => current.filter((member) => member.userId !== memberId));
+      setLeads((current) => current.map((lead) => (lead.assignedTo === memberId ? { ...lead, assignedTo: null, owner: "" } : lead)));
+    },
+    [requireRepository],
+  );
+
   const seedSampleData = useCallback(async () => {
     const repo = requireRepository();
     // Shift the sample timeline so "3 days ago" stays "3 days ago" for real accounts.
@@ -421,9 +502,17 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
     }
   }, [isGuest, requireRepository, rules.length]);
 
+  const { canWrite, isAdmin } = permissionsFor(role);
+
   const value = useMemo<CrmContextValue>(
     () => ({
       mode,
+      userId,
+      workspaceId,
+      role,
+      canWrite,
+      isAdmin,
+      members,
       now,
       status,
       error,
@@ -448,10 +537,16 @@ export function CrmProvider({ mode, ownerName, children }: CrmProviderProps) {
       deleteTask,
       markNotificationRead,
       markAllNotificationsRead,
+      loadAdminData,
+      createInvite,
+      revokeInvite,
+      setMemberRole,
+      removeMember,
+      renameWorkspace,
       runAutomationsNow,
       seedSampleData,
     }),
-    [mode, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
+    [mode, userId, workspaceId, role, canWrite, isAdmin, members, loadAdminData, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
   );
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;

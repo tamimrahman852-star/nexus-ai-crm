@@ -9,6 +9,7 @@ import {
   CheckSquare,
   LogOut,
   UserPlus,
+  Users,
   Check,
   ChevronsUpDown,
   Columns3,
@@ -37,7 +38,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { useCrm } from "@/components/crm/crm-provider";
 import { timeAgo } from "@/lib/demo-data";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { GUEST_COOKIE } from "@/lib/auth/constants";
+import { GUEST_COOKIE, WORKSPACE_COOKIE, WORKSPACE_COOKIE_MAX_AGE_SECONDS } from "@/lib/auth/constants";
+import type { WorkspaceRole, WorkspaceSummary } from "@/types/crm";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
   { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
+  { href: "/dashboard/team", label: "Team", icon: Users },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
 
@@ -67,9 +70,11 @@ const GUEST_WORKSPACES: Workspace[] = [
   { id: "ws-partners", name: "Partner Channel", plan: "Starter plan" },
 ];
 
-function workspacesFor(mode: "guest" | "user", userName: string): Workspace[] {
+const ROLE_LABEL: Record<WorkspaceRole, string> = { owner: "Owner", admin: "Admin", sales: "Sales", viewer: "Viewer" };
+
+function workspacesFor(mode: "guest" | "user", summaries: WorkspaceSummary[]): Workspace[] {
   if (mode === "guest") return GUEST_WORKSPACES;
-  return [{ id: "personal", name: `${userName}'s workspace`, plan: "Free plan" }];
+  return summaries.map((item) => ({ id: item.id, name: item.name, plan: ROLE_LABEL[item.role] }));
 }
 
 function isActive(pathname: string, item: NavItem): boolean {
@@ -131,6 +136,13 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, on
                 {item.id === workspace.id && <Check className="size-4 text-muted-foreground" />}
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/dashboard/team" onClick={onNavigate}>
+                <Users className="size-4" />
+                Team and workspaces
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -193,9 +205,12 @@ interface DashboardShellProps {
   mode: "guest" | "user";
   userName: string;
   userEmail: string;
+  /** The workspaces the signed-in user belongs to (empty for guests). */
+  workspaces: WorkspaceSummary[];
+  workspaceId: string;
 }
 
-export function DashboardShell({ children, mode, userName, userEmail }: DashboardShellProps) {
+export function DashboardShell({ children, mode, userName, userEmail, workspaces: workspaceSummaries, workspaceId }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -206,9 +221,21 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
   const overdueTasks = tasks.filter((task) => !task.isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < now.getTime()).length;
   const badges: Record<string, number> = { "/dashboard/tasks": overdueTasks };
 
-  const workspaces = workspacesFor(mode, userName);
-  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>(workspaces[0].id);
-  const workspace = workspaces.find((item) => item.id === selectedWorkspaceId) ?? workspaces[0];
+  const workspaces = workspacesFor(mode, workspaceSummaries);
+  const [guestWorkspaceId, setGuestWorkspaceId] = useState<string>(workspaces[0]?.id ?? "");
+  const activeWorkspaceId = mode === "guest" ? guestWorkspaceId : workspaceId;
+  const workspace = workspaces.find((item) => item.id === activeWorkspaceId) ?? workspaces[0];
+
+  function handleWorkspaceChange(item: Workspace) {
+    if (mode === "guest") {
+      setGuestWorkspaceId(item.id);
+      return;
+    }
+    if (item.id === workspaceId) return;
+    document.cookie = `${WORKSPACE_COOKIE}=${item.id}; Max-Age=${WORKSPACE_COOKIE_MAX_AGE_SECONDS}; Path=/; SameSite=Lax`;
+    router.push("/dashboard");
+    router.refresh();
+  }
   const initials =
     userName
       .split(/\s+/)
@@ -271,7 +298,7 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
           workspace={workspace}
           workspaces={workspaces}
           badges={badges}
-          onWorkspaceChange={(item) => setSelectedWorkspaceId(item.id)}
+          onWorkspaceChange={handleWorkspaceChange}
         />
       </aside>
 
@@ -288,7 +315,7 @@ export function DashboardShell({ children, mode, userName, userEmail }: Dashboar
             workspace={workspace}
             workspaces={workspaces}
             badges={badges}
-            onWorkspaceChange={(item) => setSelectedWorkspaceId(item.id)}
+            onWorkspaceChange={handleWorkspaceChange}
             onNavigate={() => setMobileOpen(false)}
           />
         </SheetContent>

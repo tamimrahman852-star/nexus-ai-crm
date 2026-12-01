@@ -1,5 +1,10 @@
 import type {
   Activity,
+  AssignableRole,
+  AuditEntry,
+  Invite,
+  Member,
+  WorkspaceRole,
   ActivityType,
   AutomationAction,
   AutomationRule,
@@ -37,6 +42,8 @@ export interface LeadRow {
   ai_score: number;
   intent_signals: string[] | null;
   owner_name: string | null;
+  assigned_to: string | null;
+  owner_id: string | null;
   notes: string | null;
   last_activity_at: string;
   created_at: string;
@@ -113,6 +120,8 @@ export function rowToLead(row: LeadRow): Lead {
     aiScore: row.ai_score,
     intentSignals: row.intent_signals ?? [],
     owner: row.owner_name ?? "",
+    assignedTo: row.assigned_to,
+    createdBy: row.owner_id,
     notes: row.notes ?? "",
     lastActivityAt: row.last_activity_at,
     createdAt: row.created_at,
@@ -135,6 +144,7 @@ const LEAD_COLUMNS: Record<keyof LeadPatch | "createdAt", string> = {
   aiScore: "ai_score",
   intentSignals: "intent_signals",
   owner: "owner_name",
+  assignedTo: "assigned_to",
   notes: "notes",
   lastActivityAt: "last_activity_at",
   createdAt: "created_at",
@@ -267,4 +277,52 @@ export function rowToRun(row: RunRow): AutomationRun {
     actionType: row.action_type,
     createdAt: row.created_at,
   };
+}
+
+// ─── Teams ──────────────────────────────────────────────────────
+export interface MemberRow {
+  user_id: string;
+  role: WorkspaceRole;
+  created_at: string;
+}
+
+export interface ProfileRow {
+  user_id: string;
+  full_name: string;
+  email: string;
+}
+
+export interface InviteRow {
+  id: string;
+  email: string;
+  role: AssignableRole;
+  token: string;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface AuditRow {
+  id: string;
+  actor_name: string;
+  action: string;
+  summary: string;
+  created_at: string;
+}
+
+export function rowToMember(row: MemberRow, profile: ProfileRow | undefined): Member {
+  return {
+    userId: row.user_id,
+    name: profile?.full_name || profile?.email || "Unknown member",
+    email: profile?.email ?? "",
+    role: row.role,
+    joinedAt: row.created_at,
+  };
+}
+
+export function rowToInvite(row: InviteRow): Invite {
+  return { id: row.id, email: row.email, role: row.role, token: row.token, createdAt: row.created_at, expiresAt: row.expires_at };
+}
+
+export function rowToAudit(row: AuditRow): AuditEntry {
+  return { id: row.id, actorName: row.actor_name, action: row.action, summary: row.summary, createdAt: row.created_at };
 }

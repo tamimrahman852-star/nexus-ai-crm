@@ -103,6 +103,7 @@ function rowToLeadInput(row: Record<string, string>): LeadInput | null {
     source: pick(row.source, LEAD_SOURCES, "Website"),
     intentSignals: [],
     owner: (row.owner ?? "").trim().slice(0, 200),
+    assignedTo: null,
     notes: (row.notes ?? "").trim().slice(0, 2000),
   };
 }
@@ -128,7 +129,7 @@ function PipelineView() {
 }
 
 function PipelineContent() {
-  const { leads, activities, now, createLead, createLeads, updateLead, moveLead, deleteLead, addNote } = useCrm();
+  const { leads, activities, now, members, userId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, deleteLead, addNote } = useCrm();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +138,7 @@ function PipelineContent() {
   const [query, setQuery] = useState(urlQuery);
   const [priorityFilter, setPriorityFilter] = useState<"all" | LeadPriority>("all");
   const [sourceFilter, setSourceFilter] = useState<"all" | LeadSource>("all");
+  const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
   const [stageFilter, setStageFilter] = useState<"all" | LeadStage>("all");
   const [sortKey, setSortKey] = useState<SortKey>("aiScore");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
@@ -153,13 +155,16 @@ function PipelineContent() {
     setQuery(urlQuery);
   }
 
-  const hasFilters = query.trim() !== "" || priorityFilter !== "all" || sourceFilter !== "all" || stageFilter !== "all";
+  const hasFilters = query.trim() !== "" || priorityFilter !== "all" || sourceFilter !== "all" || stageFilter !== "all" || assigneeFilter !== "all";
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return leads.filter((lead) => {
       if (priorityFilter !== "all" && lead.priority !== priorityFilter) return false;
       if (sourceFilter !== "all" && lead.source !== sourceFilter) return false;
+      if (assigneeFilter === "me" && lead.assignedTo !== userId) return false;
+      if (assigneeFilter === "none" && lead.assignedTo !== null) return false;
+      if (assigneeFilter !== "all" && assigneeFilter !== "me" && assigneeFilter !== "none" && lead.assignedTo !== assigneeFilter) return false;
       if (view === "table" && stageFilter !== "all" && lead.stage !== stageFilter) return false;
       if (!needle) return true;
       return [lead.company, lead.contactName, lead.contactRole, lead.industry, lead.email]
@@ -167,7 +172,7 @@ function PipelineContent() {
         .toLowerCase()
         .includes(needle);
     });
-  }, [leads, query, priorityFilter, sourceFilter, stageFilter, view]);
+  }, [leads, query, priorityFilter, sourceFilter, stageFilter, assigneeFilter, userId, view]);
 
   const byStage = useMemo(() => {
     const groups = {} as Record<LeadStage, Lead[]>;
@@ -235,6 +240,7 @@ function PipelineContent() {
     setPriorityFilter("all");
     setSourceFilter("all");
     setStageFilter("all");
+    setAssigneeFilter("all");
   }
 
   function toggleSort(key: SortKey) {
@@ -366,14 +372,18 @@ function PipelineContent() {
             aria-label="Import leads from a CSV file"
             tabIndex={-1}
           />
-          <Button size="sm" onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-500">
-            <Plus className="size-4" aria-hidden />
-            New lead
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="size-4" aria-hidden />
-            Import CSV
-          </Button>
+          {canWrite && (
+            <>
+              <Button size="sm" onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-500">
+                <Plus className="size-4" aria-hidden />
+                New lead
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="size-4" aria-hidden />
+                Import CSV
+              </Button>
+            </>
+          )}
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="size-4" aria-hidden />
             Export CSV
@@ -393,7 +403,12 @@ function PipelineContent() {
         </div>
       </div>
 
-      {leads.length === 0 && (
+      {leads.length === 0 && !canWrite && (
+        <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+          This workspace has no leads yet. You have view-only access, so ask an admin to add some.
+        </p>
+      )}
+      {leads.length === 0 && canWrite && (
         <EmptyWorkspace>
           <Button onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-500">
             <Plus className="size-4" aria-hidden />
@@ -439,6 +454,24 @@ function PipelineContent() {
                 {source}
               </SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
+          <SelectTrigger className="h-9 w-44" aria-label="Filter by assignee">
+            <SelectValue placeholder="Assigned to" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Anyone</SelectItem>
+            <SelectItem value="me">Assigned to me</SelectItem>
+            <SelectItem value="none">Unassigned</SelectItem>
+            {members
+              .filter((member) => member.userId !== userId)
+              .map((member) => (
+                <SelectItem key={member.userId} value={member.userId}>
+                  {member.name}
+                </SelectItem>
+              ))}
           </SelectContent>
         </Select>
 
@@ -495,7 +528,7 @@ function PipelineContent() {
                         {columnLeads.map((lead, index) => {
                           const idle = isOpenStage(lead.stage) ? daysSince(lead.lastActivityAt, now) : 0;
                           return (
-                            <Draggable key={lead.id} draggableId={lead.id} index={index}>
+                            <Draggable key={lead.id} draggableId={lead.id} index={index} isDragDisabled={!canWrite}>
                               {(dragProvided, dragSnapshot) => (
                                 <div
                                   ref={dragProvided.innerRef}
@@ -524,6 +557,11 @@ function PipelineContent() {
                                     <Badge variant="outline" className={cn("font-normal", PRIORITY_STYLE[lead.priority])}>
                                       {lead.priority}
                                     </Badge>
+                                    {lead.owner && (
+                                      <span className="ml-auto text-xs text-muted-foreground" title={`Owner: ${lead.owner}`}>
+                                        {lead.owner.split(" ")[0]}
+                                      </span>
+                                    )}
                                     {idle > IDLE_THRESHOLD_DAYS && (
                                       <span className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
                                         <Clock className="size-3" aria-hidden />
@@ -564,6 +602,7 @@ function PipelineContent() {
                 <TableHead>Stage</TableHead>
                 <TableHead>Priority</TableHead>
                 <TableHead>Source</TableHead>
+                <TableHead>Owner</TableHead>
                 <TableHead className="text-right">
                   <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("dealValue")}>
                     Deal value {sortIcon("dealValue")}
@@ -584,7 +623,7 @@ function PipelineContent() {
             <TableBody>
               {sorted.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
                     No leads match these filters.{" "}
                     <button type="button" className="font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400" onClick={clearFilters}>
                       Clear filters
@@ -622,6 +661,7 @@ function PipelineContent() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{lead.source}</TableCell>
+                    <TableCell className="text-muted-foreground">{lead.owner || "Unassigned"}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{formatCurrency(lead.dealValue)}</TableCell>
                     <TableCell className={cn("text-right font-semibold tabular-nums", scoreClass(lead.aiScore))}>{lead.aiScore}</TableCell>
                     <TableCell className="text-muted-foreground">{timeAgo(lead.lastActivityAt, now)}</TableCell>
@@ -639,9 +679,9 @@ function PipelineContent() {
         now={now}
         open={drawerOpen}
         onOpenChange={setDrawerOpen}
-        onEdit={openEdit}
-        onDelete={(lead) => setDeletingId(lead.id)}
-        onAddNote={addNote}
+        onEdit={canWrite ? openEdit : undefined}
+        onDelete={selectedLead && (isAdmin || (canWrite && selectedLead.createdBy === userId)) ? (lead) => setDeletingId(lead.id) : undefined}
+        onAddNote={canWrite ? addNote : undefined}
       />
 
       <LeadFormDialog open={formOpen} onOpenChange={setFormOpen} lead={editingLead} onSubmit={handleFormSubmit} />
