@@ -21,6 +21,8 @@ With no environment variables at all, the guest demo works out of the box.
 - **Team workspaces with roles**: every account starts with a personal workspace and can create more. Invite teammates as Admin, Sales, or Viewer (invite links are single-use, tied to one email, and expire after 7 days). Leads can be assigned to a teammate, and the pipeline filters by assignee.
 - **Audit log**: owners and admins see who created, moved, assigned, or deleted leads, changed rules, invited people, or changed roles.
 - **Realtime**: changes by teammates (and by scheduled automations) appear without refreshing, through Supabase Realtime with a one-minute fallback.
+- **Send email from the CRM**: write or generate an email in a lead's drawer and send it through Resend. Replies go to your own inbox. Every email is logged on the lead's timeline with its status (sent, delivered, bounced, marked as spam, failed) and, when tracking is on, open and click counts. Addresses that bounce or complain are blocked for the whole workspace.
+- **Lead capture**: create public forms (a hosted page, an embeddable iframe, and a web address that accepts leads from Zapier, Make, a Facebook lead ad, or your own backend). Repeat submissions from the same email update the existing lead instead of duplicating it. Admins are notified of each new lead.
 - **Won and Lost stages**: the win rate is Won / (Won + Lost), and forecasts only use open deals.
 - **Tasks**: a Tasks page (overdue, today, upcoming, completed), tasks on each lead, and an overdue badge in the sidebar. Rules can create tasks for you.
 - **Notifications**: a bell in the header shows what the automations did, with unread counts and mark-as-read.
@@ -172,13 +174,59 @@ These rules live in the database (Row Level Security and security-definer functi
 
 **Realtime:** the migration adds the tables to the `supabase_realtime` publication. If you disabled Realtime in your project, enable it under **Database → Replication**.
 
+## Email
+
+Sending goes through [Resend](https://resend.com). Setup:
+
+1. Create a Resend account and an API key.
+2. Verify your sending domain in Resend (until you do, Resend only allows `onboarding@resend.dev` sending to your own address, which is fine for a first test).
+3. Set `RESEND_API_KEY` and `EMAIL_FROM` (for example `NexusAI CRM <hello@yourdomain.com>`) and redeploy.
+4. Open **Integrations** and choose **Send a test email to me**.
+5. For bounce and spam reporting, add a Resend webhook pointing at `https://YOUR-SITE/api/webhooks/resend` with the events `email.delivered`, `email.bounced`, `email.complained`, and `email.failed`, and copy its signing secret into `RESEND_WEBHOOK_SECRET`.
+
+How it stays safe:
+
+- The recipient is always the lead's own address, read from the database. The send endpoint never accepts an arbitrary "to" address, so it cannot be used as a mail relay.
+- Subjects and display names are stripped of line breaks (no header injection), and message text is HTML-escaped.
+- Tracked links are signed. The click endpoint only redirects to a URL that was really written into an email, so it is not an open redirect.
+- Webhooks are verified with Resend's Svix signature and reject stale requests.
+- There is a per-user rate limit, a per-workspace daily cap (`EMAIL_DAILY_LIMIT`), and an idempotency key so a retry never sends twice.
+
+Notes:
+
+- Open tracking needs a public `https` value for `NEXT_PUBLIC_SITE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Otherwise emails still send, without tracking.
+- Open counts are approximate: some mail apps preload images and others block them.
+- You are responsible for following the email laws that apply to you (for example, including your postal address and an unsubscribe option in marketing email). The CRM does not add a footer.
+
+## Lead capture
+
+In **Integrations → Lead capture**, create a form. Each form gets:
+
+- a hosted page: `/f/<key>`
+- an embed snippet (an `<iframe>`)
+- a JSON endpoint for other tools:
+
+```bash
+curl -X POST https://YOUR-SITE/api/capture/<key> \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Ada Lovelace","email":"ada@example.com","company":"Analytical Engines","message":"I would like a demo"}'
+```
+
+Accepted fields: `name`, `email`, `phone`, `company`, `message`. A new lead lands in stage New with the form's source and priority, and is assigned to the person you chose (or left for an automation rule such as "Assign to the next rep").
+
+Protection: the long key in each address is a secret, a hidden honeypot field catches simple bots, there is a per-IP limit and a per-form limit, input is length-checked in the database, extra fields cannot set a lead's stage or value, and you can pause or delete a form at any time. This needs `SUPABASE_SERVICE_ROLE_KEY` on the server.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | For accounts | Your Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `..._PUBLISHABLE_KEY`) | For accounts | Public client key |
-| `NEXT_PUBLIC_SITE_URL` | No | Absolute URL for page metadata |
+| `SUPABASE_SERVICE_ROLE_KEY` | For forms, tracking, webhooks | Server-only. Never expose it to the browser |
+| `NEXT_PUBLIC_SITE_URL` | For tracking | Your public https address (also used for page metadata) |
+| `RESEND_API_KEY`, `EMAIL_FROM` | For sending email | Resend key and the sender address |
+| `RESEND_WEBHOOK_SECRET` | For bounce reports | Signing secret of the Resend webhook |
+| `EMAIL_TRACKING_SECRET`, `EMAIL_DAILY_LIMIT` | No | Optional tracking-link secret; daily send cap (default 200) |
 | `AI_PROVIDER` | No | `mock` (default), `gemini`, or `openai` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | No | Used when `AI_PROVIDER=gemini` |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | No | Used when `AI_PROVIDER=openai` |
@@ -209,11 +257,11 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 
 ## Known limits
 
-- Invites are shared as links. Sending them by email, password reset, and social login are not included yet.
+- Invites are shared as links (they are not emailed automatically yet). Password reset and social login are not included.
+- Replies to sent emails arrive in the sender's own inbox; they are not pulled back into the CRM timeline.
 - A rule fires once per lead per situation (an idle lead can fire again after new real contact and a new quiet spell).
 - Realtime delivery needs a live Supabase project and could not be exercised in automated tests here; the one-minute refresh is the fallback.
 - The AI score for leads you create is a transparent heuristic (stage, signals, deal size, priority, source). The drawer can still request a deeper read from the AI engine.
-- Real-time sync across browser tabs is not implemented; reload to see changes made elsewhere.
 
 ## License
 

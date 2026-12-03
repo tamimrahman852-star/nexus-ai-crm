@@ -307,3 +307,47 @@ export function permissionsFor(role: WorkspaceRole) {
     isOwner: role === "owner",
   };
 }
+
+// ─── Email and lead capture ─────────────────────────────────────
+export type EmailStatus = "queued" | "sent" | "delivered" | "bounced" | "complained" | "failed";
+
+export interface SentEmail {
+  id: string;
+  leadId: string | null;
+  toEmail: string;
+  subject: string;
+  body: string;
+  status: EmailStatus;
+  error: string | null;
+  tracking: boolean;
+  openedCount: number;
+  clickCount: number;
+  firstOpenedAt: string | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+/** A public form (or inbound webhook) that creates leads in a workspace. */
+export interface CaptureForm {
+  id: string;
+  name: string;
+  /** The secret that identifies the form in its public address. Treat it like a password. */
+  publicKey: string;
+  isActive: boolean;
+  successMessage: string;
+  source: LeadSource;
+  defaultPriority: LeadPriority;
+  assignTo: string | null;
+  submissions: number;
+  createdAt: string;
+}
+
+export interface NewCaptureForm {
+  name: string;
+  successMessage: string;
+  source: LeadSource;
+  defaultPriority: LeadPriority;
+  assignTo: string | null;
+}
+
+export type CaptureFormPatch = Partial<NewCaptureForm & { isActive: boolean }>;

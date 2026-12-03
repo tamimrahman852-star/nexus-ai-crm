@@ -10,7 +10,7 @@ import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads, demoMembers, 
 import { leadToInput } from "@/lib/lead-form";
 import { estimateLeadScore } from "@/lib/scoring";
 import { getBrowserClient } from "@/lib/supabase/client";
-import { permissionsFor, type Activity, type AssignableRole, type AuditEntry, type AutomationRule, type AutomationRun, type Invite, type Lead, type LeadInput, type LeadStage, type Member, type NewRule, type NewTask, type Notification, type Task, type WorkspaceRole } from "@/types/crm";
+import { permissionsFor, type Activity, type AssignableRole, type AuditEntry, type AutomationRule, type CaptureForm, type CaptureFormPatch, type NewCaptureForm, type SentEmail, type AutomationRun, type Invite, type Lead, type LeadInput, type LeadStage, type Member, type NewRule, type NewTask, type Notification, type Task, type WorkspaceRole } from "@/types/crm";
 
 export type CrmMode = "guest" | "user";
 type Status = "loading" | "ready" | "error";
@@ -23,6 +23,7 @@ interface CrmContextValue {
   canWrite: boolean;
   isAdmin: boolean;
   members: Member[];
+  emails: SentEmail[];
   now: Date;
   status: Status;
   error: string | null;
@@ -47,7 +48,12 @@ interface CrmContextValue {
   deleteTask: (id: string) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
-  loadAdminData: () => Promise<{ invites: Invite[]; audit: AuditEntry[] }>;
+  loadAdminData: () => Promise<{ invites: Invite[]; audit: AuditEntry[]; forms: CaptureForm[] }>;
+  createForm: (input: NewCaptureForm) => Promise<CaptureForm>;
+  updateForm: (id: string, patch: CaptureFormPatch) => Promise<CaptureForm>;
+  deleteForm: (id: string) => Promise<void>;
+  /** Sends an email to a lead through the server. Needs a real account and the email settings. */
+  sendEmail: (leadId: string, subject: string, body: string) => Promise<SentEmail>;
   createInvite: (email: string, role: AssignableRole) => Promise<Invite>;
   revokeInvite: (id: string) => Promise<void>;
   setMemberRole: (userId: string, role: WorkspaceRole) => Promise<void>;
@@ -91,6 +97,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [members, setMembers] = useState<Member[]>(isGuest ? demoMembers : []);
+  const [emails, setEmails] = useState<SentEmail[]>([]);
   const [status, setStatus] = useState<Status>(isGuest ? "ready" : repository ? "loading" : "error");
   const [error, setError] = useState<string | null>(
     !isGuest && !repository ? "Supabase is not configured for this deployment." : null,
@@ -116,6 +123,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
         setNotifications(data.notifications);
         setRuns(data.runs);
         setMembers(data.members);
+        setEmails(data.emails);
         setLoadedAt(Date.now());
         setError(null);
         setStatus("ready");
@@ -139,6 +147,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
     setNotifications(data.notifications);
     setRuns(data.runs);
     setMembers(data.members);
+    setEmails(data.emails);
     setLoadedAt(Date.now());
   }, []);
 
@@ -161,7 +170,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
     };
 
     const channel = client.channel(`workspace:${workspaceId}`);
-    for (const table of ["leads", "activities", "tasks", "notifications", "automation_rules", "workspace_members"]) {
+    for (const table of ["leads", "activities", "tasks", "notifications", "automation_rules", "workspace_members", "emails"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `workspace_id=eq.${workspaceId}` }, refresh);
     }
     channel.subscribe();
@@ -432,6 +441,28 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
   const loadAdminData = useCallback(() => requireRepository().loadAdminData(), [requireRepository]);
   const createInvite = useCallback((email: string, inviteRole: AssignableRole) => requireRepository().createInvite(email, inviteRole), [requireRepository]);
   const revokeInvite = useCallback((id: string) => requireRepository().revokeInvite(id), [requireRepository]);
+  const createForm = useCallback((input: NewCaptureForm) => requireRepository().createForm(input), [requireRepository]);
+  const updateForm = useCallback((id: string, patch: CaptureFormPatch) => requireRepository().updateForm(id, patch), [requireRepository]);
+  const deleteForm = useCallback((id: string) => requireRepository().deleteForm(id), [requireRepository]);
+
+  const sendEmail = useCallback(
+    async (leadId: string, subject: string, body: string): Promise<SentEmail> => {
+      if (isGuest) throw new Error("Create a free account to send real email. The guest demo cannot send.");
+      const repo = requireRepository();
+      const response = await fetch("/api/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId, subject, body }),
+      });
+      const data = (await response.json().catch(() => null)) as { email?: SentEmail; error?: string } | null;
+      if (!response.ok || !data?.email) throw new Error(data?.error ?? "The email could not be sent. Try again.");
+      // The server also logs the email on the lead's timeline, so reload everything.
+      applyData(await repo.loadAll());
+      return data.email;
+    },
+    [applyData, isGuest, requireRepository],
+  );
+
   const renameWorkspace = useCallback((name: string) => requireRepository().renameWorkspace(name), [requireRepository]);
 
   const setMemberRole = useCallback(
@@ -513,6 +544,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       canWrite,
       isAdmin,
       members,
+      emails,
       now,
       status,
       error,
@@ -538,6 +570,10 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       markNotificationRead,
       markAllNotificationsRead,
       loadAdminData,
+      createForm,
+      updateForm,
+      deleteForm,
+      sendEmail,
       createInvite,
       revokeInvite,
       setMemberRole,
@@ -546,7 +582,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       runAutomationsNow,
       seedSampleData,
     }),
-    [mode, userId, workspaceId, role, canWrite, isAdmin, members, loadAdminData, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
+    [mode, userId, workspaceId, role, canWrite, isAdmin, members, emails, loadAdminData, createForm, updateForm, deleteForm, sendEmail, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
   );
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;

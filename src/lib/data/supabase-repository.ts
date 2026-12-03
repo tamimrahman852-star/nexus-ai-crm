@@ -2,6 +2,10 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
 import {
   activityToRow,
+  formPatchToRow,
+  formToRow,
+  rowToEmail,
+  rowToForm,
   leadToRow,
   rowToActivity,
   rowToAudit,
@@ -18,6 +22,8 @@ import {
   taskToRow,
   type ActivityRow,
   type AuditRow,
+  type EmailRow,
+  type FormRow,
   type InviteRow,
   type LeadRow,
   type MemberRow,
@@ -35,6 +41,7 @@ const MAX_TASKS = 500;
 const MAX_NOTIFICATIONS = 50;
 const MAX_RUNS = 100;
 const MAX_AUDIT = 100;
+const MAX_EMAILS = 300;
 
 function fail(action: string, error: PostgrestError): never {
   // Row Level Security violations and missing tables are the two most common setup mistakes.
@@ -62,7 +69,7 @@ export function createSupabaseRepository(supabase: SupabaseClient, workspaceId: 
     async loadAll() {
       const scoped = (table: string) => supabase.from(table).select("*").eq("workspace_id", workspaceId);
 
-      const [leads, activities, rules, tasks, notifications, runs, members] = await Promise.all([
+      const [leads, activities, rules, tasks, notifications, runs, members, emails] = await Promise.all([
         scoped("leads").order("created_at", { ascending: false }).limit(MAX_LEADS),
         scoped("activities").order("created_at", { ascending: false }).limit(MAX_ACTIVITIES),
         scoped("automation_rules").order("created_at", { ascending: false }),
@@ -70,6 +77,7 @@ export function createSupabaseRepository(supabase: SupabaseClient, workspaceId: 
         scoped("notifications").order("created_at", { ascending: false }).limit(MAX_NOTIFICATIONS),
         scoped("automation_runs").order("created_at", { ascending: false }).limit(MAX_RUNS),
         supabase.from("workspace_members").select("user_id, role, created_at").eq("workspace_id", workspaceId).order("created_at"),
+        scoped("emails").order("created_at", { ascending: false }).limit(MAX_EMAILS),
       ]);
 
       if (leads.error) fail("Loading leads", leads.error);
@@ -79,6 +87,7 @@ export function createSupabaseRepository(supabase: SupabaseClient, workspaceId: 
       if (notifications.error) fail("Loading notifications", notifications.error);
       if (runs.error) fail("Loading automation history", runs.error);
       if (members.error) fail("Loading team members", members.error);
+      if (emails.error) fail("Loading sent email", emails.error);
 
       const memberRows = members.data as MemberRow[];
       const profiles = memberRows.length
@@ -95,6 +104,7 @@ export function createSupabaseRepository(supabase: SupabaseClient, workspaceId: 
         notifications: (notifications.data as NotificationRow[]).map(rowToNotification),
         runs: (runs.data as RunRow[]).map(rowToRun),
         members: memberRows.map((row) => rowToMember(row, profileById.get(row.user_id))),
+        emails: (emails.data as EmailRow[]).map(rowToEmail),
       };
     },
 
@@ -184,15 +194,18 @@ export function createSupabaseRepository(supabase: SupabaseClient, workspaceId: 
     },
 
     async loadAdminData() {
-      const [invites, audit] = await Promise.all([
+      const [invites, audit, forms] = await Promise.all([
         supabase.from("workspace_invites").select("*").eq("workspace_id", workspaceId).is("accepted_at", null).order("created_at", { ascending: false }),
         supabase.from("audit_log").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(MAX_AUDIT),
+        supabase.from("capture_forms").select("*").eq("workspace_id", workspaceId).order("created_at", { ascending: false }),
       ]);
       if (invites.error) fail("Loading invites", invites.error);
       if (audit.error) fail("Loading the audit log", audit.error);
+      if (forms.error) fail("Loading lead forms", forms.error);
       return {
         invites: (invites.data as InviteRow[]).map(rowToInvite),
         audit: (audit.data as AuditRow[]).map(rowToAudit),
+        forms: (forms.data as FormRow[]).map(rowToForm),
       };
     },
 
@@ -230,6 +243,25 @@ export function createSupabaseRepository(supabase: SupabaseClient, workspaceId: 
       const { data, error } = await supabase.from("workspaces").update({ name: trimmed }).eq("id", workspaceId).select("id");
       if (error) fail("Renaming the workspace", error);
       if (!data || data.length === 0) throw new Error("Only admins can rename the workspace.");
+    },
+
+    async createForm(input) {
+      const { data, error } = await supabase.from("capture_forms").insert({ workspace_id: workspaceId, ...formToRow(input) }).select().single();
+      if (error) fail("Creating the form", error);
+      return rowToForm(data as FormRow);
+    },
+
+    async updateForm(id, patch) {
+      const { data, error } = await supabase.from("capture_forms").update(formPatchToRow(patch)).eq("id", id).eq("workspace_id", workspaceId).select().maybeSingle();
+      if (error) fail("Updating the form", error);
+      if (!data) throw new Error("That form no longer exists, or only admins can change forms.");
+      return rowToForm(data as FormRow);
+    },
+
+    async deleteForm(id) {
+      const { data, error } = await supabase.from("capture_forms").delete().eq("id", id).eq("workspace_id", workspaceId).select("id");
+      if (error) fail("Deleting the form", error);
+      if (!data || data.length === 0) throw new Error("That form could not be deleted. Only admins can delete forms.");
     },
   };
 }

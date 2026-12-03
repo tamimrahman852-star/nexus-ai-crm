@@ -7,5 +7,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: [
+    // Public endpoints (tracking, form capture, provider webhooks, hosted forms) skip the session refresh.
+    "/((?!_next/static|_next/image|favicon.ico|api/t/|api/capture/|api/webhooks/|f/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };

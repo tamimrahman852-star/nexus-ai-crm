@@ -2,6 +2,11 @@ import type {
   Activity,
   AssignableRole,
   AuditEntry,
+  CaptureForm,
+  EmailStatus,
+  NewCaptureForm,
+  CaptureFormPatch,
+  SentEmail,
   Invite,
   Member,
   WorkspaceRole,
@@ -325,4 +330,90 @@ export function rowToInvite(row: InviteRow): Invite {
 
 export function rowToAudit(row: AuditRow): AuditEntry {
   return { id: row.id, actorName: row.actor_name, action: row.action, summary: row.summary, createdAt: row.created_at };
+}
+
+// ─── Email and lead capture ─────────────────────────────────────
+export interface EmailRow {
+  id: string;
+  lead_id: string | null;
+  to_email: string;
+  subject: string;
+  body: string;
+  status: EmailStatus;
+  error: string | null;
+  track_token: string;
+  provider_id?: string | null;
+  tracking: boolean;
+  opened_count: number;
+  click_count: number;
+  first_opened_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export function rowToEmail(row: EmailRow): SentEmail {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    toEmail: row.to_email,
+    subject: row.subject,
+    body: row.body,
+    status: row.status,
+    error: row.error,
+    tracking: row.tracking,
+    openedCount: row.opened_count,
+    clickCount: row.click_count,
+    firstOpenedAt: row.first_opened_at,
+    sentAt: row.sent_at,
+    createdAt: row.created_at,
+  };
+}
+
+export interface FormRow {
+  id: string;
+  name: string;
+  public_key: string;
+  is_active: boolean;
+  success_message: string;
+  source: LeadSource;
+  default_priority: LeadPriority;
+  assign_to: string | null;
+  submissions: number;
+  created_at: string;
+}
+
+export function rowToForm(row: FormRow): CaptureForm {
+  return {
+    id: row.id,
+    name: row.name,
+    publicKey: row.public_key,
+    isActive: row.is_active,
+    successMessage: row.success_message,
+    source: row.source,
+    defaultPriority: row.default_priority,
+    assignTo: row.assign_to,
+    submissions: row.submissions,
+    createdAt: row.created_at,
+  };
+}
+
+export function formToRow(input: NewCaptureForm): Record<string, unknown> {
+  return {
+    name: input.name,
+    success_message: input.successMessage,
+    source: input.source,
+    default_priority: input.defaultPriority,
+    assign_to: input.assignTo,
+  };
+}
+
+export function formPatchToRow(patch: CaptureFormPatch): Record<string, unknown> {
+  const row: Record<string, unknown> = {};
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.successMessage !== undefined) row.success_message = patch.successMessage;
+  if (patch.source !== undefined) row.source = patch.source;
+  if (patch.defaultPriority !== undefined) row.default_priority = patch.defaultPriority;
+  if (patch.assignTo !== undefined) row.assign_to = patch.assignTo;
+  if (patch.isActive !== undefined) row.is_active = patch.isActive;
+  return row;
 }

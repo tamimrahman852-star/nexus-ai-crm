@@ -3,6 +3,10 @@ import type {
   AssignableRole,
   AuditEntry,
   AutomationRule,
+  CaptureForm,
+  CaptureFormPatch,
+  NewCaptureForm,
+  SentEmail,
   Invite,
   Member,
   AutomationRun,
@@ -27,6 +31,7 @@ export interface CrmData {
   notifications: Notification[];
   runs: AutomationRun[];
   members: Member[];
+  emails: SentEmail[];
 }
 
 /** Everything the UI needs from storage. Implemented in memory (guest demo) and on Supabase (real accounts). */
@@ -49,7 +54,10 @@ export interface CrmRepository {
 
   // ─── Team (the in-memory guest repository refuses these) ──────
   /** Pending invites and the audit log. Only admins can see them; everyone else gets empty lists. */
-  loadAdminData(): Promise<{ invites: Invite[]; audit: AuditEntry[] }>;
+  loadAdminData(): Promise<{ invites: Invite[]; audit: AuditEntry[]; forms: CaptureForm[] }>;
+  createForm(input: NewCaptureForm): Promise<CaptureForm>;
+  updateForm(id: string, patch: CaptureFormPatch): Promise<CaptureForm>;
+  deleteForm(id: string): Promise<void>;
   createInvite(email: string, role: AssignableRole): Promise<Invite>;
   revokeInvite(id: string): Promise<void>;
   setMemberRole(userId: string, role: WorkspaceRole): Promise<void>;

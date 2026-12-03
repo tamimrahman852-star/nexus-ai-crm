@@ -6,8 +6,10 @@ import {
   Check,
   Copy,
   FileText,
+  Loader2,
   Mail,
   Pencil,
+  Send,
   Phone,
   RefreshCw,
   Trash2,
@@ -37,6 +39,7 @@ import {
   type AiScoreResult,
   type EmailTone,
   type Lead,
+  type SentEmail,
 } from "@/types/crm";
 
 interface LeadCopilotDrawerProps {
@@ -68,6 +71,24 @@ const PROVIDER_LABEL: Record<AiAnalyzeResponse["provider"], string> = {
 };
 
 const ARC_LENGTH = Math.PI * 54;
+
+const EMAIL_STATUS_LABEL: Record<SentEmail["status"], string> = {
+  queued: "Sending",
+  sent: "Sent",
+  delivered: "Delivered",
+  bounced: "Bounced",
+  complained: "Marked as spam",
+  failed: "Failed",
+};
+
+const EMAIL_STATUS_STYLE: Record<SentEmail["status"], string> = {
+  queued: "text-muted-foreground",
+  sent: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  delivered: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  bounced: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
+  complained: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
+  failed: "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300",
+};
 
 interface ScoreState {
   key: string;
@@ -143,7 +164,8 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   const [reloadKey, setReloadKey] = useState(0);
   const [noteText, setNoteText] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
-  const { tasks, createTask, toggleTask, mode, canWrite } = useCrm();
+  const { tasks, createTask, toggleTask, mode, canWrite, emails, sendEmail } = useCrm();
+  const [sending, setSending] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDue, setTaskDue] = useState("");
   const [taskSaving, setTaskSaving] = useState(false);
@@ -273,8 +295,22 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
     }
   }
 
+  async function handleSend() {
+    if (!lead) return;
+    setSending(true);
+    try {
+      await sendEmail(lead.id, subject, body);
+      toast.success(`Email sent to ${lead.email}`);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "The email could not be sent. Try again.");
+    } finally {
+      setSending(false);
+    }
+  }
+
   if (!lead) return null;
 
+  const leadEmails = emails.filter((item) => item.leadId === lead.id).slice(0, 6);
   const leadTasks = tasks.filter((task) => task.leadId === lead.id);
 
   const shownScore = score?.score ?? lead.aiScore;
@@ -405,7 +441,46 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
                 <RefreshCw className={cn("size-4", emailLoading && "animate-spin")} aria-hidden />
                 Regenerate
               </Button>
+              {canWrite && (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleSend()}
+                  disabled={sending || emailLoading || !body || !subject || !lead.email}
+                  title={lead.email ? `Send to ${lead.email}` : "Add an email address to this lead first"}
+                >
+                  {sending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
+                  Send
+                </Button>
+              )}
             </div>
+            {canWrite && (
+              <p className="text-xs text-muted-foreground">
+                {lead.email ? `Sends from your workspace to ${lead.email}. Replies go to your own inbox.` : "Add an email address to this lead to send email."}
+              </p>
+            )}
+
+            {leadEmails.length > 0 && (
+              <ul className="space-y-2 pt-1" aria-label="Emails sent to this lead">
+                {leadEmails.map((item) => (
+                  <li key={item.id} className="rounded-md border p-2.5 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate font-medium">{item.subject}</span>
+                      <Badge variant="outline" className={cn("shrink-0 font-normal", EMAIL_STATUS_STYLE[item.status])}>
+                        {EMAIL_STATUS_LABEL[item.status]}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {item.sentAt ? timeAgo(item.sentAt, now) : timeAgo(item.createdAt, now)}
+                      {item.tracking ? ` · ${item.openedCount} ${item.openedCount === 1 ? "open" : "opens"} · ${item.clickCount} ${item.clickCount === 1 ? "click" : "clicks"}` : ""}
+                    </p>
+                    {item.error && <p className="mt-0.5 text-xs text-destructive">{item.error}</p>}
+                  </li>
+                ))}
+                {leadEmails.some((item) => item.tracking) && (
+                  <p className="text-xs text-muted-foreground">Open counts are approximate. Some mail apps load images automatically or block them.</p>
+                )}
+              </ul>
+            )}
           </section>
 
           <section aria-labelledby="copilot-tasks" className="space-y-3">

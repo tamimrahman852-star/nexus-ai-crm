@@ -15,6 +15,7 @@ import {
   Columns3,
   LayoutDashboard,
   Menu,
+  Plug,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -55,6 +56,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
   { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/dashboard/team", label: "Team", icon: Users },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
 

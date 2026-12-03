@@ -74,6 +74,7 @@ export function createDemoRepository(): CrmRepository {
         notifications: [...notifications],
         runs: [...runs],
         members: [...members],
+        emails: [],
       };
     },
 
@@ -261,7 +262,16 @@ export function createDemoRepository(): CrmRepository {
     },
 
     async loadAdminData() {
-      return { invites: [], audit: [] };
+      return { invites: [], audit: [], forms: [] };
+    },
+    async createForm() {
+      throw new Error(TEAM_IS_REAL_ONLY);
+    },
+    async updateForm() {
+      throw new Error(TEAM_IS_REAL_ONLY);
+    },
+    async deleteForm() {
+      throw new Error(TEAM_IS_REAL_ONLY);
     },
     async createInvite() {
       throw new Error(TEAM_IS_REAL_ONLY);
