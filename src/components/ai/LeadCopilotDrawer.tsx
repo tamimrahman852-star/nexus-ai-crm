@@ -26,6 +26,9 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { CompanyLookupPanel } from "@/components/ai/CompanyLookupPanel";
+import { MeetingNotesPanel } from "@/components/ai/MeetingNotesPanel";
+import { WinChancePanel } from "@/components/ai/WinChancePanel";
 import { useCrm } from "@/components/crm/crm-provider";
 import { formatCurrency, timeAgo } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
@@ -358,6 +361,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
             </div>
 
             <ScoreGauge score={shownScore} label={shownLabel} />
+            <WinChancePanel lead={lead} />
 
             {scoreLoading && (
               <div className="space-y-2" aria-live="polite" aria-busy="true">
@@ -533,6 +537,9 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
               </ul>
             )}
           </section>
+
+          {canWrite && <MeetingNotesPanel lead={lead} />}
+          {canWrite && mode === "user" && <CompanyLookupPanel lead={lead} />}
 
           <section aria-labelledby="copilot-timeline" className="space-y-3">
             <h3 id="copilot-timeline" className="text-sm font-semibold">

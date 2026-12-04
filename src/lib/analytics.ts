@@ -5,9 +5,10 @@ import { isOpenStage, type Lead, type RevenuePoint } from "@/types/crm";
  * - actual: value of deals marked Won, bucketed by the month of their last activity
  * - forecast: for the current and next months, the open pipeline weighted by AI score, spread over three months
  */
-export function buildRevenueSeries(leads: Lead[], now: Date): RevenuePoint[] {
+export function buildRevenueSeries(leads: Lead[], now: Date, probabilityOf?: (lead: Lead) => number | null): RevenuePoint[] {
   const open = leads.filter((lead) => isOpenStage(lead.stage));
-  const weightedPerMonth = open.reduce((sum, lead) => sum + (lead.dealValue * lead.aiScore) / 100, 0) / 3;
+  // A learned win chance is better than the AI score when this workspace has enough closed deals to learn from.
+  const weightedPerMonth = open.reduce((sum, lead) => sum + lead.dealValue * (probabilityOf?.(lead) ?? lead.aiScore / 100), 0) / 3;
 
   const points: RevenuePoint[] = [];
   for (let offset = -5; offset <= 3; offset += 1) {

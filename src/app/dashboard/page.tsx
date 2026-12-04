@@ -104,7 +104,7 @@ export default function DashboardOverviewPage() {
 }
 
 function OverviewContent() {
-  const { leads, activities, tasks, now, mode } = useCrm();
+  const { leads, activities, tasks, now, mode, winModel, winChance } = useCrm();
   const openTasks = tasks
     .filter((task) => !task.isDone)
     .sort((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"))
@@ -113,7 +113,7 @@ function OverviewContent() {
   const kpis = useMemo(() => getDashboardKpis(leads), [leads]);
   const sourceStats = useMemo(() => getLeadSourceStats(leads).sort((a, b) => b.leads - a.leads), [leads]);
   const recent = useMemo(() => getRecentAiActivities(6, leads, activities), [leads, activities]);
-  const revenue = useMemo(() => (mode === "guest" ? demoRevenueForecast : buildRevenueSeries(leads, now)), [mode, leads, now]);
+  const revenue = useMemo(() => (mode === "guest" ? demoRevenueForecast : buildRevenueSeries(leads, now, (lead) => { const chance = winChance(lead); return chance === null ? null : chance / 100; })), [mode, leads, now, winChance]);
   
   if (leads.length === 0) {
     return (
@@ -158,7 +158,7 @@ function OverviewContent() {
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>Revenue forecast</CardTitle>
-            <CardDescription>{mode === "guest" ? "Actual revenue against the forecast, with the next three months projected." : "Won deals by month, plus the open pipeline weighted by AI score over the next three months."}</CardDescription>
+            <CardDescription>{mode === "guest" ? "Actual revenue against the forecast, with the next three months projected." : winModel ? `Won deals by month, plus the open pipeline weighted by a win chance learned from your ${winModel.trainedOn} closed deals.` : "Won deals by month, plus the open pipeline weighted by AI score over the next three months."}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-72 text-muted-foreground" role="img" aria-label="Area chart of monthly actual revenue and forecast">

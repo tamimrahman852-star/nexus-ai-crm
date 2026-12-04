@@ -129,7 +129,7 @@ function PipelineView() {
 }
 
 function PipelineContent() {
-  const { leads, activities, now, members, userId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, deleteLead, addNote } = useCrm();
+  const { leads, activities, now, winChance, members, userId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, deleteLead, addNote } = useCrm();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -142,8 +142,18 @@ function PipelineContent() {
   const [stageFilter, setStageFilter] = useState<"all" | LeadStage>("all");
   const [sortKey, setSortKey] = useState<SortKey>("aiScore");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // A link such as /dashboard/pipeline?lead=ID (from the assistant) opens that lead's drawer.
+  const leadParam = searchParams.get("lead");
+  const [selectedId, setSelectedId] = useState<string | null>(leadParam);
+  const [drawerOpen, setDrawerOpen] = useState(Boolean(leadParam));
+  const [syncedLeadParam, setSyncedLeadParam] = useState(leadParam);
+  if (leadParam !== syncedLeadParam) {
+    setSyncedLeadParam(leadParam);
+    if (leadParam) {
+      setSelectedId(leadParam);
+      setDrawerOpen(true);
+    }
+  }
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -557,6 +567,11 @@ function PipelineContent() {
                                     <Badge variant="outline" className={cn("font-normal", PRIORITY_STYLE[lead.priority])}>
                                       {lead.priority}
                                     </Badge>
+                                    {isOpenStage(lead.stage) && winChance(lead) !== null && (
+                                      <span className="text-xs text-muted-foreground" title="Estimated win chance, learned from your closed deals">
+                                        {winChance(lead)}% win
+                                      </span>
+                                    )}
                                     {lead.owner && (
                                       <span className="ml-auto text-xs text-muted-foreground" title={`Owner: ${lead.owner}`}>
                                         {lead.owner.split(" ")[0]}

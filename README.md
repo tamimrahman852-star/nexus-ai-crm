@@ -28,8 +28,12 @@ With no environment variables at all, the guest demo works out of the box.
 - **Notifications**: a bell in the header shows what the automations did, with unread counts and mark-as-read.
 - **Lead Copilot drawer**: 0 to 100 AI score gauge, three buying-intent insights, a recommended next step, an activity timeline, and an outreach email generator (Professional, Concise, Consultative) with one-click copy.
 - **Executive overview**: KPI cards, revenue forecast, lead-source chart, and recent AI activity, computed from your real data.
+- **AI assistant**: ask about your pipeline in plain words ("Which deals are at risk?", "Who haven't we contacted this week?", "Tell me about Northwind"). It answers from your own data using read-only tools, links every lead it mentions, and works without an API key through a built-in answerer.
+- **Win chance**: a model trained on your own won and lost deals estimates each open lead's chance of closing, shows what drives it, and reports how accurate it was on deals it had not seen. It refuses to publish a model when there is too little data or no real pattern.
+- **Meeting notes**: paste raw notes, get a summary, decisions, action items with due dates, buying signals, and a suggested stage. You choose what to save; tasks and signals are created only if you tick them.
+- **Company lookup**: read a lead's public website (title, description, social links, contact details) and fill in only the fields that are empty.
 - **AI engine**: Gemini or OpenAI with strict JSON validation, and an offline fallback so the product never breaks when a key is missing or a provider fails.
-- **Sample data on demand**: a new account can load 20 sample companies, tasks, and rules with one click.
+- **Sample data on demand**: a new account can load 26 sample companies, tasks, and rules with one click.
 - Light and dark themes, keyboard-accessible drag and drop, collapsible sidebar, responsive layout.
 
 ## Tech stack
@@ -216,6 +220,28 @@ Accepted fields: `name`, `email`, `phone`, `company`, `message`. A new lead land
 
 Protection: the long key in each address is a secret, a hidden honeypot field catches simple bots, there is a per-IP limit and a per-form limit, input is length-checked in the database, extra fields cannot set a lead's stage or value, and you can pause or delete a form at any time. This needs `SUPABASE_SERVICE_ROLE_KEY` on the server.
 
+## AI assistant
+
+Ask on the **Assistant** page. The assistant has six read-only tools (pipeline summary, lead search, lead detail, tasks, at-risk deals, team workload) and decides which to call. It cannot create, change, send, or delete anything, so text hidden in a lead's notes cannot make it act. Lead notes, emails, and task titles are marked as untrusted data in its prompt, and its replies are rendered as plain text, never as HTML.
+
+- With `AI_PROVIDER=gemini` or `openai` and a key, questions go to that provider's function-calling API (up to 6 tool steps per question).
+- With no key, or if the provider is down, a built-in answerer handles the common questions and tells you so.
+- **Privacy:** when a provider is connected, your question and the lead details needed to answer it are sent to that provider. Do not connect one if that is not acceptable for your data.
+- Real accounts: the server reads your workspace through your own session, so Row Level Security applies. The guest demo sends its in-browser sample data with the request.
+
+## Win chance
+
+The model is a regularised logistic regression written in TypeScript and trained in your browser on this workspace's closed deals (no external service). Inputs: deal size, company size, buying signals, priority, email opens and clicks, logged activity, whether a teammate owns it, and lead source. It deliberately ignores the deal's stage and AI score, which would leak the outcome or be circular.
+
+- It needs at least 10 closed deals, with at least 3 won and 3 lost.
+- Accuracy is measured honestly with leave-one-out testing (5-fold for large sets). Below 60% it is not shown.
+- Estimates are pulled toward your overall win rate in proportion to how reliable the model tested, so a small dataset never produces a claim of near-certainty.
+- The weighted forecast on the overview uses it once it exists.
+
+## Company lookup
+
+`/api/enrich` fetches a lead's website. Because it requests an address a user typed, it is built to resist server-side request forgery: only plain `http` and `https` on ports 80 and 443; no credentials in the address; localhost, internal hostnames, private, link-local, and cloud-metadata addresses are refused; every redirect is checked again; the real IP address is checked at connection time (so DNS tricks cannot slip past); and pages are limited to 500 KB, 8 seconds, and HTML only. It reads only the title, meta tags, and contact and social links, never the page body. It needs a real account and is rate limited. Sites that build their pages entirely with JavaScript may return little.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
@@ -227,8 +253,8 @@ Protection: the long key in each address is a secret, a hidden honeypot field ca
 | `RESEND_API_KEY`, `EMAIL_FROM` | For sending email | Resend key and the sender address |
 | `RESEND_WEBHOOK_SECRET` | For bounce reports | Signing secret of the Resend webhook |
 | `EMAIL_TRACKING_SECRET`, `EMAIL_DAILY_LIMIT` | No | Optional tracking-link secret; daily send cap (default 200) |
-| `AI_PROVIDER` | No | `mock` (default), `gemini`, or `openai` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | No | Used when `AI_PROVIDER=gemini` |
+| `AI_PROVIDER` | No | `mock` (default), `gemini`, or `openai`. Powers scoring, the assistant, meeting notes, and lookups |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | No | Used when `AI_PROVIDER=gemini`. Model names change, so check the provider's current list if requests fail |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | No | Used when `AI_PROVIDER=openai` |
 
 `NEXT_PUBLIC_*` values are inlined at build time, so set them before you build or deploy. AI keys are server-only.
@@ -258,6 +284,8 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 ## Known limits
 
 - Invites are shared as links (they are not emailed automatically yet). Password reset and social login are not included.
+- The assistant is read-only by design: it can tell you what to do, but you do the editing.
+- Win chance needs history. A new workspace sees a plain explanation until enough deals have closed.
 - Replies to sent emails arrive in the sender's own inbox; they are not pulled back into the CRM timeline.
 - A rule fires once per lead per situation (an idle lead can fire again after new real contact and a new quiet spell).
 - Realtime delivery needs a live Supabase project and could not be exercised in automated tests here; the one-minute refresh is the fallback.

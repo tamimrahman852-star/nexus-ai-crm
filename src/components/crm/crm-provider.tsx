@@ -8,11 +8,20 @@ import type { CrmRepository } from "@/lib/data/repository";
 import { createSupabaseRepository } from "@/lib/data/supabase-repository";
 import { DEMO_NOW, demoActivities, demoAutomationRules, demoLeads, demoMembers, demoTasks } from "@/lib/demo-data";
 import { leadToInput } from "@/lib/lead-form";
+import { trainWinModel, winChancePercent, type WinModel } from "@/lib/ml/win-model";
 import { estimateLeadScore } from "@/lib/scoring";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { permissionsFor, type Activity, type AssignableRole, type AuditEntry, type AutomationRule, type CaptureForm, type CaptureFormPatch, type NewCaptureForm, type SentEmail, type AutomationRun, type Invite, type Lead, type LeadInput, type LeadStage, type Member, type NewRule, type NewTask, type Notification, type Task, type WorkspaceRole } from "@/types/crm";
 
 export type CrmMode = "guest" | "user";
+
+export interface MeetingSave {
+  summary: string;
+  decisions: string[];
+  tasks: { title: string; dueAt: string | null }[];
+  newSignals: string[];
+  stage: LeadStage | null;
+}
 type Status = "loading" | "ready" | "error";
 
 interface CrmContextValue {
@@ -24,6 +33,12 @@ interface CrmContextValue {
   isAdmin: boolean;
   members: Member[];
   emails: SentEmail[];
+  /** A win-probability model learned from this workspace's closed deals, or null while there is too little data. */
+  winModel: WinModel | null;
+  winModelReason: string | null;
+  /** The win chance of an open lead as a percent, or null. */
+  winChance: (lead: Lead) => number | null;
+  saveMeeting: (leadId: string, outcome: MeetingSave) => Promise<void>;
   now: Date;
   status: Status;
   error: string | null;
@@ -535,6 +550,34 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
 
   const { canWrite, isAdmin } = permissionsFor(role);
 
+  const modelResult = useMemo(() => trainWinModel(leads, { emails, activities }), [leads, emails, activities]);
+  const winModel = modelResult.model;
+  const winChance = useCallback((lead: Lead) => winChancePercent(winModel, lead), [winModel]);
+
+  const saveMeeting = useCallback(
+    async (leadId: string, outcome: MeetingSave) => {
+      const repo = requireRepository();
+      const lead = leads.find((item) => item.id === leadId);
+      if (!lead) throw new Error("That lead no longer exists.");
+
+      const body = [outcome.summary, ...(outcome.decisions.length ? ["", "Decisions:", ...outcome.decisions.map((item) => `- ${item}`)] : [])].join("\n").slice(0, 1500);
+      const [meeting] = await repo.createActivities([{ leadId, type: "meeting", title: "Meeting notes", description: body, createdAt: stamp() }]);
+      setActivities((current) => [meeting, ...current]);
+
+      if (outcome.tasks.length > 0) {
+        const created = await repo.createTasks(outcome.tasks.map((task) => ({ leadId, title: task.title, dueAt: task.dueAt, priority: lead.priority })));
+        setTasks((current) => [...created, ...current]);
+      }
+
+      const signals = [...new Set([...lead.intentSignals, ...outcome.newSignals])].slice(0, 20);
+      const saved = await repo.updateLead(leadId, { intentSignals: signals, lastActivityAt: stamp() });
+      setLeads((current) => current.map((item) => (item.id === leadId ? saved : item)));
+
+      if (outcome.stage && outcome.stage !== lead.stage) await moveLead(leadId, outcome.stage);
+    },
+    [leads, moveLead, requireRepository, stamp],
+  );
+
   const value = useMemo<CrmContextValue>(
     () => ({
       mode,
@@ -545,6 +588,10 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       isAdmin,
       members,
       emails,
+      winModel,
+      winModelReason: modelResult.reason,
+      winChance,
+      saveMeeting,
       now,
       status,
       error,
@@ -582,7 +629,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       runAutomationsNow,
       seedSampleData,
     }),
-    [mode, userId, workspaceId, role, canWrite, isAdmin, members, emails, loadAdminData, createForm, updateForm, deleteForm, sendEmail, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
+    [mode, userId, workspaceId, role, canWrite, isAdmin, members, emails, winModel, modelResult.reason, winChance, saveMeeting, loadAdminData, createForm, updateForm, deleteForm, sendEmail, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
   );
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;

@@ -62,7 +62,7 @@ export function EmptyWorkspace({ children }: EmptyWorkspaceProps) {
     <div className="rounded-xl border border-dashed p-10 text-center">
       <h2 className="text-lg font-semibold">Your workspace is empty</h2>
       <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-        Add your first lead, import a CSV, or load 20 sample companies to see how the pipeline, AI scoring, and automations work.
+        Add your first lead, import a CSV, or load 26 sample companies to see how the pipeline, AI scoring, and automations work.
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         {children}

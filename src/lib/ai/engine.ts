@@ -8,7 +8,7 @@ type Provider = "gemini" | "openai" | "mock";
 
 const REQUEST_TIMEOUT_MS = 20_000;
 
-function resolveProvider(): Provider {
+export function resolveProvider(): Provider {
   const preferred = (process.env.AI_PROVIDER ?? "mock").toLowerCase();
   if (preferred === "gemini" && process.env.GEMINI_API_KEY) return "gemini";
   if (preferred === "openai" && process.env.OPENAI_API_KEY) return "openai";
@@ -64,7 +64,7 @@ function parseJson(raw: string): unknown {
 }
 
 async function callGemini(prompt: string): Promise<unknown> {
-  const model = process.env.GEMINI_MODEL ?? "gemini-2.0-flash";
+  const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -141,4 +141,14 @@ export async function analyze(request: AiAnalyzeRequest): Promise<AiAnalyzeRespo
     return { provider: "mock", score: mockScore(request.lead, request.activities) };
   }
   return { provider: "mock", email: mockEmail(request.lead, tone) };
+}
+
+/**
+ * Asks the configured model for JSON that matches a schema. Returns null when no provider is configured,
+ * and throws when the provider fails or answers with something that does not match, so callers choose their own fallback.
+ */
+export async function completeJson<T extends z.ZodType>(prompt: string, schema: T): Promise<{ provider: Exclude<Provider, "mock">; value: z.infer<T> } | null> {
+  const provider = resolveProvider();
+  if (provider === "mock") return null;
+  return { provider, value: await runModel(provider, prompt, schema) };
 }
