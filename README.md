@@ -106,6 +106,8 @@ npm run dev
 
 Open http://localhost:3000 and select **Explore live demo**. That works immediately. To enable real accounts, finish the Supabase setup below.
 
+Other scripts: `npm run build`, `npm run start`, `npm run lint`, and `npm run test:security` (81 checks on the company-lookup fetcher: private and internal addresses, redirects, DNS tricks, size limits, and page parsing).
+
 ## Supabase setup (real accounts and saved data)
 
 1. **Create a project** at https://supabase.com.
