@@ -12,6 +12,7 @@ import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
 import { useCrm } from "@/components/crm/crm-provider";
 import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
 import { LeadFormDialog } from "@/components/crm/lead-form-dialog";
+import { useDeleteWithUndo } from "@/components/crm/use-delete-lead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -129,7 +130,8 @@ function PipelineView() {
 }
 
 function PipelineContent() {
-  const { leads, activities, now, winChance, members, userId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, deleteLead, addNote } = useCrm();
+  const { leads, activities, now, winChance, members, userId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, addNote } = useCrm();
+  const deleteWithUndo = useDeleteWithUndo();
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -230,14 +232,12 @@ function PipelineContent() {
 
   async function handleConfirmDelete() {
     if (!deletingLead) return;
-    const name = deletingLead.company;
-    await deleteLead(deletingLead.id);
+    await deleteWithUndo([deletingLead.id]);
     if (selectedId === deletingLead.id) {
       setDrawerOpen(false);
       setSelectedId(null);
     }
     setDeletingId(null);
-    toast.success(`${name} deleted`);
   }
 
   function openLead(lead: Lead) {
@@ -707,7 +707,7 @@ function PipelineContent() {
           if (!open) setDeletingId(null);
         }}
         title={deletingLead ? `Delete ${deletingLead.company}?` : "Delete lead?"}
-        description="This permanently removes the lead and its activity history. It cannot be undone."
+        description="This removes the lead and its activity history. You can undo for a few seconds, but undo does not bring the history back."
         onConfirm={handleConfirmDelete}
       />
     </div>

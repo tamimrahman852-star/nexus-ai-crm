@@ -7,6 +7,7 @@ import {
   Copy,
   FileText,
   Loader2,
+  Maximize2,
   Mail,
   Pencil,
   Send,
@@ -21,7 +22,9 @@ import {
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -44,6 +47,20 @@ import {
   type Lead,
   type SentEmail,
 } from "@/types/crm";
+
+export type LeadSection = "score" | "email" | "tasks" | "meeting" | "lookup" | "timeline";
+
+interface LeadDetailProps {
+  lead: Lead;
+  activities: Activity[];
+  /** The clock used for "3d ago" labels: the fixed demo date for guests, the real time for accounts. */
+  now: Date;
+  /** Load the AI score and email draft. False while the drawer is closed. */
+  active: boolean;
+  onAddNote?: (leadId: string, text: string) => Promise<void>;
+  /** Which sections to show. Omit to show all of them. */
+  sections?: LeadSection[];
+}
 
 interface LeadCopilotDrawerProps {
   lead: Lead | null;
@@ -159,7 +176,7 @@ async function requestAnalysis(body: AiAnalyzeRequest, signal: AbortSignal): Pro
   return data as AiAnalyzeResponse;
 }
 
-export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, onEdit, onDelete, onAddNote }: LeadCopilotDrawerProps) {
+export function LeadDetail({ lead, activities, now, active, onAddNote, sections }: LeadDetailProps) {
   const [tone, setTone] = useState<EmailTone>("Professional");
   const [scoreState, setScoreState] = useState<ScoreState | null>(null);
   const [emailState, setEmailState] = useState<EmailState | null>(null);
@@ -173,7 +190,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   const [taskDue, setTaskDue] = useState("");
   const [taskSaving, setTaskSaving] = useState(false);
 
-  const leadId = lead?.id ?? null;
+  const leadId = lead.id;
 
   // Results are stored under the request they answer. Loading is derived from "no result for the
   // current request yet", so stale responses are ignored and no state is set synchronously in effects.
@@ -182,8 +199,8 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   const scoreCurrent = scoreState?.key === scoreKey ? scoreState : null;
   const emailCurrent = emailState?.key === emailKey ? emailState : null;
 
-  const scoreLoading = open && lead !== null && scoreCurrent === null;
-  const emailLoading = open && lead !== null && emailCurrent === null;
+  const scoreLoading = active && scoreCurrent === null;
+  const emailLoading = active && emailCurrent === null;
   const score = scoreCurrent?.score ?? null;
   const scoreProvider = scoreCurrent?.provider ?? "mock";
   const scoreError = scoreCurrent?.error ?? null;
@@ -193,7 +210,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
 
   // Lead score and insights: load whenever a different lead is opened (or the user retries).
   useEffect(() => {
-    if (!open || !lead) return;
+    if (!active) return;
     const controller = new AbortController();
     const key = scoreKey;
 
@@ -218,11 +235,11 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
     return () => controller.abort();
     // Re-scoring follows the lead's identity, not every edit to the lead object.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, leadId, reloadKey]);
+  }, [active, leadId, reloadKey]);
 
   // Outreach email: regenerate when the lead or tone changes.
   useEffect(() => {
-    if (!open || !lead) return;
+    if (!active) return;
     const controller = new AbortController();
     const key = emailKey;
 
@@ -247,7 +264,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, leadId, tone, reloadKey]);
+  }, [active, leadId, tone, reloadKey]);
 
   function updateEmail(patch: Partial<Pick<EmailState, "subject" | "body">>) {
     setEmailState((current) => (current ? { ...current, ...patch } : current));
@@ -266,7 +283,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
 
   async function handleAddNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!lead || !onAddNote || !noteText.trim()) return;
+    if (!onAddNote || !noteText.trim()) return;
     setNoteSaving(true);
     try {
       await onAddNote(lead.id, noteText);
@@ -280,7 +297,7 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
 
   async function handleAddTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!lead || !taskTitle.trim()) return;
+    if (!taskTitle.trim()) return;
     setTaskSaving(true);
     try {
       await createTask({
@@ -299,7 +316,6 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   }
 
   async function handleSend() {
-    if (!lead) return;
     setSending(true);
     try {
       await sendEmail(lead.id, subject, body);
@@ -311,8 +327,6 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
     }
   }
 
-  if (!lead) return null;
-
   const leadEmails = emails.filter((item) => item.leadId === lead.id).slice(0, 6);
   const leadTasks = tasks.filter((task) => task.leadId === lead.id);
 
@@ -320,39 +334,12 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
   const shownLabel = score?.label ?? (lead.aiScore >= 80 ? "Hot" : lead.aiScore >= 60 ? "Warm" : "Cold");
   const timeline = activities.slice(0, 8);
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader className="border-b pb-4">
-          <SheetTitle className="pr-8 text-lg">{lead.company}</SheetTitle>
-          <SheetDescription>
-            {lead.contactName}, {lead.contactRole}
-          </SheetDescription>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{lead.stage}</Badge>
-            <Badge variant="outline">{lead.priority} priority</Badge>
-            <span className="text-sm font-semibold tabular-nums">{formatCurrency(lead.dealValue)}</span>
-          </div>
-          {(onEdit || onDelete) && (
-            <div className="mt-2 flex gap-2">
-              {onEdit && (
-                <Button variant="outline" size="sm" onClick={() => onEdit(lead)}>
-                  <Pencil className="size-4" aria-hidden />
-                  Edit
-                </Button>
-              )}
-              {onDelete && (
-                <Button variant="outline" size="sm" onClick={() => onDelete(lead)} className="text-destructive hover:text-destructive">
-                  <Trash2 className="size-4" aria-hidden />
-                  Delete
-                </Button>
-              )}
-            </div>
-          )}
-        </SheetHeader>
+  const show = (name: LeadSection) => !sections || sections.includes(name);
 
-        <div className="space-y-6 px-4 pb-8">
-          <section aria-labelledby="copilot-score" className="space-y-4">
+  return (
+    <div className="space-y-6">
+          {show("score") && (
+<section aria-labelledby="copilot-score" className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 id="copilot-score" className="text-sm font-semibold">
                 Buying intent
@@ -399,8 +386,10 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
               </>
             )}
           </section>
+      )}
 
-          <section aria-labelledby="copilot-email" className="space-y-3">
+          {show("email") && (
+<section aria-labelledby="copilot-email" className="space-y-3">
             <h3 id="copilot-email" className="text-sm font-semibold">
               Outreach email
             </h3>
@@ -486,8 +475,10 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
               </ul>
             )}
           </section>
+      )}
 
-          <section aria-labelledby="copilot-tasks" className="space-y-3">
+          {show("tasks") && (
+<section aria-labelledby="copilot-tasks" className="space-y-3">
             <h3 id="copilot-tasks" className="text-sm font-semibold">
               Tasks
             </h3>
@@ -537,11 +528,13 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
               </ul>
             )}
           </section>
+      )}
 
-          {canWrite && <MeetingNotesPanel lead={lead} />}
-          {canWrite && mode === "user" && <CompanyLookupPanel lead={lead} />}
+          {show("meeting") && canWrite && <MeetingNotesPanel lead={lead} />}
+          {show("lookup") && canWrite && mode === "user" && <CompanyLookupPanel lead={lead} />}
 
-          <section aria-labelledby="copilot-timeline" className="space-y-3">
+          {show("timeline") && (
+<section aria-labelledby="copilot-timeline" className="space-y-3">
             <h3 id="copilot-timeline" className="text-sm font-semibold">
               Activity timeline
             </h3>
@@ -582,6 +575,50 @@ export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, o
               </ol>
             )}
           </section>
+      )}
+    </div>
+  );
+}
+
+
+/** The slide-over version of a lead's detail, opened from the pipeline. */
+export function LeadCopilotDrawer({ lead, activities, now, open, onOpenChange, onEdit, onDelete, onAddNote }: LeadCopilotDrawerProps) {
+  if (!lead) return null;
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetHeader className="border-b pb-4">
+          <SheetTitle className="pr-8 text-lg">{lead.company}</SheetTitle>
+          <SheetDescription>
+            {lead.contactName}, {lead.contactRole}
+          </SheetDescription>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{lead.stage}</Badge>
+            <Badge variant="outline">{lead.priority} priority</Badge>
+            <span className="text-sm font-semibold tabular-nums">{formatCurrency(lead.dealValue)}</span>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link href={`/dashboard/leads/${lead.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Maximize2 className="size-4" aria-hidden />
+              Open full page
+            </Link>
+            {onEdit && (
+              <Button variant="outline" size="sm" onClick={() => onEdit(lead)}>
+                <Pencil className="size-4" aria-hidden />
+                Edit
+              </Button>
+            )}
+            {onDelete && (
+              <Button variant="outline" size="sm" onClick={() => onDelete(lead)} className="text-destructive hover:text-destructive">
+                <Trash2 className="size-4" aria-hidden />
+                Delete
+              </Button>
+            )}
+          </div>
+        </SheetHeader>
+        <div className="px-4 pb-8">
+          <LeadDetail lead={lead} activities={activities} now={now} active={open} onAddNote={onAddNote} />
         </div>
       </SheetContent>
     </Sheet>

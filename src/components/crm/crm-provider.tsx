@@ -11,9 +11,22 @@ import { leadToInput } from "@/lib/lead-form";
 import { trainWinModel, winChancePercent, type WinModel } from "@/lib/ml/win-model";
 import { estimateLeadScore } from "@/lib/scoring";
 import { getBrowserClient } from "@/lib/supabase/client";
-import { permissionsFor, type Activity, type AssignableRole, type AuditEntry, type AutomationRule, type CaptureForm, type CaptureFormPatch, type NewCaptureForm, type SentEmail, type AutomationRun, type Invite, type Lead, type LeadInput, type LeadStage, type Member, type NewRule, type NewTask, type Notification, type Task, type WorkspaceRole } from "@/types/crm";
+import { permissionsFor, type Activity, type AssignableRole, type AuditEntry, type AutomationRule, type CaptureForm, type CaptureFormPatch, type NewCaptureForm, type SentEmail, type AutomationRun, type Invite, type Lead, type LeadInput, type LeadPriority, type LeadStage, type Member, type NewRule, type NewTask, type Notification, type Task, type WorkspaceRole } from "@/types/crm";
 
 export type CrmMode = "guest" | "user";
+
+export interface BulkChange {
+  stage?: LeadStage;
+  priority?: LeadPriority;
+  /** A teammate's user id, or null to unassign. */
+  assignedTo?: string | null;
+}
+
+export interface BulkResult {
+  done: number;
+  failed: number;
+  firstError: string | null;
+}
 
 export interface MeetingSave {
   summary: string;
@@ -39,6 +52,13 @@ interface CrmContextValue {
   /** The win chance of an open lead as a percent, or null. */
   winChance: (lead: Lead) => number | null;
   saveMeeting: (leadId: string, outcome: MeetingSave) => Promise<void>;
+  /** Changes one field of a lead (priority, deal value, or assignee) without opening the full form. */
+  patchLead: (id: string, patch: { priority?: LeadPriority; dealValue?: number; assignedTo?: string | null }) => Promise<void>;
+  bulkUpdate: (ids: string[], change: BulkChange) => Promise<BulkResult>;
+  /** Deletes the leads it is allowed to, and returns copies of them so the delete can be undone. */
+  bulkDelete: (ids: string[]) => Promise<BulkResult & { removed: Lead[] }>;
+  /** Puts deleted leads back. Their activity history is not restored. */
+  restoreLeads: (leads: Lead[]) => Promise<number>;
   now: Date;
   status: Status;
   error: string | null;
@@ -550,6 +570,107 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
 
   const { canWrite, isAdmin } = permissionsFor(role);
 
+  const patchLead = useCallback(
+    async (id: string, patch: { priority?: LeadPriority; dealValue?: number; assignedTo?: string | null }) => {
+      const repo = requireRepository();
+      const current = leads.find((lead) => lead.id === id);
+      if (!current) throw new Error("That lead no longer exists.");
+      const next = { ...current, ...patch };
+      const assignee = patch.assignedTo ? members.find((member) => member.userId === patch.assignedTo) : undefined;
+      const saved = await repo.updateLead(id, {
+        ...patch,
+        aiScore: estimateLeadScore(next),
+        ...(patch.assignedTo !== undefined ? { owner: assignee?.name ?? ownerName } : {}),
+      });
+      setLeads((all) => all.map((lead) => (lead.id === id ? saved : lead)));
+    },
+    [leads, members, ownerName, requireRepository],
+  );
+
+  const bulkUpdate = useCallback(
+    async (ids: string[], change: BulkChange): Promise<BulkResult> => {
+      const repo = requireRepository();
+      const assignee = change.assignedTo ? members.find((member) => member.userId === change.assignedTo) : undefined;
+      let done = 0;
+      let failed = 0;
+      let firstError: string | null = null;
+      const logged: { leadId: string; from: LeadStage; to: LeadStage }[] = [];
+
+      // One at a time: each lead is checked against the database rules on its own, so a few refusals never block the rest.
+      for (const id of ids) {
+        const current = leads.find((lead) => lead.id === id);
+        if (!current) continue;
+        const next = { ...current, ...(change.stage ? { stage: change.stage } : {}), ...(change.priority ? { priority: change.priority } : {}) };
+        try {
+          const saved = await repo.updateLead(id, {
+            ...(change.stage ? { stage: change.stage, lastActivityAt: stamp() } : {}),
+            ...(change.priority ? { priority: change.priority } : {}),
+            ...(change.assignedTo !== undefined ? { assignedTo: change.assignedTo, owner: assignee?.name ?? ownerName } : {}),
+            aiScore: estimateLeadScore(next),
+          });
+          setLeads((all) => all.map((lead) => (lead.id === id ? saved : lead)));
+          if (change.stage && change.stage !== current.stage) logged.push({ leadId: id, from: current.stage, to: change.stage });
+          done += 1;
+        } catch (cause) {
+          failed += 1;
+          firstError ??= errorMessage(cause, "A lead could not be updated.");
+        }
+      }
+
+      if (logged.length > 0) {
+        try {
+          const created = await repo.createActivities(logged.map((item) => ({ leadId: item.leadId, type: "stage_change" as const, title: `Moved to ${item.to}`, description: `Stage changed from ${item.from} to ${item.to}.`, createdAt: stamp() })));
+          setActivities((all) => [...created, ...all]);
+        } catch (cause) {
+          console.warn("Could not record the stage changes:", cause);
+        }
+      }
+      return { done, failed, firstError };
+    },
+    [leads, members, ownerName, requireRepository, stamp],
+  );
+
+  const bulkDelete = useCallback(
+    async (ids: string[]): Promise<BulkResult & { removed: Lead[] }> => {
+      const repo = requireRepository();
+      const removed: Lead[] = [];
+      let failed = 0;
+      let firstError: string | null = null;
+      for (const id of ids) {
+        const current = leads.find((lead) => lead.id === id);
+        if (!current) continue;
+        try {
+          await repo.deleteLead(id);
+          removed.push(current);
+        } catch (cause) {
+          failed += 1;
+          firstError ??= errorMessage(cause, "A lead could not be deleted.");
+        }
+      }
+      if (removed.length > 0) {
+        const gone = new Set(removed.map((lead) => lead.id));
+        setLeads((all) => all.filter((lead) => !gone.has(lead.id)));
+        setActivities((all) => all.filter((activity) => !gone.has(activity.leadId)));
+        setTasks((all) => all.filter((task) => task.leadId === null || !gone.has(task.leadId)));
+      }
+      return { done: removed.length, failed, firstError, removed };
+    },
+    [leads, requireRepository],
+  );
+
+  const restoreLeads = useCallback(
+    async (toRestore: Lead[]): Promise<number> => {
+      if (toRestore.length === 0) return 0;
+      const repo = requireRepository();
+      const created = await repo.createLeads(
+        toRestore.map((lead) => ({ ...leadToInput(lead), aiScore: lead.aiScore, createdAt: lead.createdAt, lastActivityAt: lead.lastActivityAt })),
+      );
+      setLeads((all) => [...created, ...all]);
+      return created.length;
+    },
+    [requireRepository],
+  );
+
   const modelResult = useMemo(() => trainWinModel(leads, { emails, activities }), [leads, emails, activities]);
   const winModel = modelResult.model;
   const winChance = useCallback((lead: Lead) => winChancePercent(winModel, lead), [winModel]);
@@ -592,6 +713,10 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       winModelReason: modelResult.reason,
       winChance,
       saveMeeting,
+      patchLead,
+      bulkUpdate,
+      bulkDelete,
+      restoreLeads,
       now,
       status,
       error,
@@ -629,7 +754,7 @@ export function CrmProvider({ mode, userId, workspaceId, role, ownerName, childr
       runAutomationsNow,
       seedSampleData,
     }),
-    [mode, userId, workspaceId, role, canWrite, isAdmin, members, emails, winModel, modelResult.reason, winChance, saveMeeting, loadAdminData, createForm, updateForm, deleteForm, sendEmail, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
+    [mode, userId, workspaceId, role, canWrite, isAdmin, members, emails, winModel, modelResult.reason, winChance, saveMeeting, patchLead, bulkUpdate, bulkDelete, restoreLeads, loadAdminData, createForm, updateForm, deleteForm, sendEmail, createInvite, revokeInvite, setMemberRole, removeMember, renameWorkspace, now, status, error, leads, activities, rules, tasks, notifications, runs, reload, createLead, createLeads, updateLead, moveLead, deleteLead, addNote, createRule, toggleRule, deleteRule, createTask, toggleTask, deleteTask, markNotificationRead, markAllNotificationsRead, runAutomationsNow, seedSampleData],
   );
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;
