@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { Bot, Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
 
 import { RichText } from "@/components/assistant/rich-text";
@@ -38,7 +39,9 @@ export default function AssistantPage() {
         <p className="text-sm text-muted-foreground">Ask about your pipeline in plain words. It reads your leads, tasks, and emails, and never changes anything.</p>
       </div>
       <DataGate>
-        <Chat />
+        <Suspense>
+          <Chat />
+        </Suspense>
       </DataGate>
     </div>
   );
@@ -50,6 +53,8 @@ function Chat() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const startedWith = useRef<string | null>(null);
+  const initialQuestion = useSearchParams().get("q");
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -83,6 +88,16 @@ function Chat() {
       setBusy(false);
     }
   }
+
+  // A question typed into the command palette arrives as ?q= and is asked once.
+  useEffect(() => {
+    if (initialQuestion && startedWith.current !== initialQuestion) {
+      startedWith.current = initialQuestion;
+      void ask(initialQuestion);
+    }
+    // ask is recreated each render; the ref guard makes this run once per question.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuestion]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -156,7 +156,14 @@ function PipelineContent() {
       setDrawerOpen(true);
     }
   }
-  const [formOpen, setFormOpen] = useState(false);
+  // /dashboard/pipeline?new=1 (from the command palette) opens the New lead form.
+  const newParam = searchParams.get("new");
+  const [formOpen, setFormOpen] = useState(newParam === "1" && canWrite);
+  const [syncedNewParam, setSyncedNewParam] = useState(newParam);
+  if (newParam !== syncedNewParam) {
+    setSyncedNewParam(newParam);
+    if (newParam === "1" && canWrite) setFormOpen(true);
+  }
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 

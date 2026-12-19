@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { CommandPalette } from "@/components/dashboard/command-palette";
 import { useCrm } from "@/components/crm/crm-provider";
 import { timeAgo } from "@/lib/demo-data";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -221,6 +222,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { tasks, now } = useCrm();
   const overdueTasks = tasks.filter((task) => !task.isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < now.getTime()).length;
   const badges: Record<string, number> = { "/dashboard/tasks": overdueTasks };
@@ -251,7 +253,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
 
   const currentTitle = NAV_ITEMS.find((item) => isActive(pathname, item))?.label ?? "Dashboard";
 
-  // "/" or Cmd/Ctrl+K focuses the search field.
+  // Cmd/Ctrl+K opens the command palette; "/" focuses the search field.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -260,7 +262,10 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
         target instanceof HTMLTextAreaElement ||
         target?.isContentEditable === true;
 
-      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing)) {
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        setPaletteOpen((value) => !value);
+      } else if (event.key === "/" && !typing) {
         event.preventDefault();
         searchRef.current?.focus();
       }
@@ -365,6 +370,10 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
           </form>
 
           <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" className="hidden gap-2 text-muted-foreground md:inline-flex" onClick={() => setPaletteOpen(true)} aria-label="Open the command palette">
+              <Search className="size-4" aria-hidden />
+              <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
+            </Button>
             <NotificationBell />
             <ThemeToggle />
             <DropdownMenu>
@@ -415,6 +424,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
         )}
 
         <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
     </div>
   );
