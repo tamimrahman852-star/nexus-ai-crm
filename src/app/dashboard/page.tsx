@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import {
   Area,
@@ -19,8 +20,10 @@ import { Sparkles, Trophy, Users, Wallet, Workflow, type LucideIcon } from "luci
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
+import { OnboardingCard } from "@/components/crm/onboarding-card";
 import { useCrm } from "@/components/crm/crm-provider";
 import { buildRevenueSeries } from "@/lib/analytics";
+import { LEAD_SOURCES } from "@/types/crm";
 import {
   demoRevenueForecast,
   formatCurrency,
@@ -34,14 +37,17 @@ const INDIGO = "#6366f1";
 const EMERALD = "#10b981";
 
 interface KpiCardProps {
+  /** Where the card leads, so a number can be followed to the deals behind it. */
+  href: string;
   label: string;
   value: string;
   hint: string;
   icon: LucideIcon;
 }
 
-function KpiCard({ label, value, hint, icon: Icon }: KpiCardProps) {
+function KpiCard({ href, label, value, hint, icon: Icon }: KpiCardProps) {
   return (
+    <Link href={href} className="block rounded-xl outline-none transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={`${label}: ${value}. ${hint}. Show these leads`}>
     <Card>
       <CardContent className="flex items-start justify-between gap-3 p-5">
         <div className="min-w-0">
@@ -54,6 +60,7 @@ function KpiCard({ label, value, hint, icon: Icon }: KpiCardProps) {
         </span>
       </CardContent>
     </Card>
+    </Link>
   );
 }
 
@@ -104,6 +111,7 @@ export default function DashboardOverviewPage() {
 }
 
 function OverviewContent() {
+  const router = useRouter();
   const { leads, activities, tasks, now, mode, winModel, winChance } = useCrm();
   const openTasks = tasks
     .filter((task) => !task.isDone)
@@ -115,38 +123,53 @@ function OverviewContent() {
   const recent = useMemo(() => getRecentAiActivities(6, leads, activities), [leads, activities]);
   const revenue = useMemo(() => (mode === "guest" ? demoRevenueForecast : buildRevenueSeries(leads, now, (lead) => { const chance = winChance(lead); return chance === null ? null : chance / 100; })), [mode, leads, now, winChance]);
   
+  // Chart bars carry the source they stand for; anything else is ignored.
+  function openSource(entry: unknown) {
+    const row = entry as { source?: string; payload?: { source?: string } };
+    const source = row.source ?? row.payload?.source;
+    if (source && (LEAD_SOURCES as readonly string[]).includes(source)) router.push(`/dashboard/pipeline?source=${encodeURIComponent(source)}&view=table`);
+  }
+
   if (leads.length === 0) {
     return (
+      <div className="space-y-6">
+      <OnboardingCard />
       <EmptyWorkspace>
         <Link href="/dashboard/pipeline" className="inline-flex h-9 items-center rounded-md bg-indigo-600 px-4 text-sm font-medium text-white transition-colors hover:bg-indigo-500">
           Go to pipeline to add a lead
         </Link>
       </EmptyWorkspace>
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
+      <OnboardingCard />
       <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
+          href="/dashboard/pipeline?view=table"
           label="Total pipeline value"
           value={formatCurrency(kpis.totalPipelineValue, true)}
           hint={`Across ${kpis.activeLeads} open deals`}
           icon={Wallet}
         />
         <KpiCard
+          href="/dashboard/pipeline?stage=Won&view=table"
           label="Win rate"
           value={`${kpis.winRate}%`}
           hint={kpis.wonCount + kpis.lostCount === 0 ? "No closed deals yet" : `${kpis.wonCount} won, ${kpis.lostCount} lost`}
           icon={Trophy}
         />
         <KpiCard
+          href="/dashboard/pipeline?view=table"
           label="Active leads"
           value={String(kpis.activeLeads)}
           hint="Not yet closed won"
           icon={Users}
         />
         <KpiCard
+          href="/dashboard/pipeline?minScore=80&view=table"
           label="High-intent AI leads"
           value={String(kpis.highIntentLeads)}
           hint="Open deals with an AI score of 80 or higher"
@@ -206,7 +229,14 @@ function OverviewContent() {
             <CardDescription>Where leads come from, and how many of them closed.</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-72 text-muted-foreground" role="img" aria-label="Bar chart of leads and won deals by source">
+            <p className="mb-2 flex flex-wrap gap-1.5 text-xs" aria-label="Open the leads from a source">
+              {sourceStats.filter((item) => item.leads > 0).map((item) => (
+                <Link key={item.source} href={`/dashboard/pipeline?source=${encodeURIComponent(item.source)}&view=table`} className="rounded-full border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  {item.source} {item.leads}
+                </Link>
+              ))}
+            </p>
+            <div className="h-72 text-muted-foreground" role="img" aria-label="Bar chart of leads and won deals by source. Select a bar, or a source above, to open its leads.">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={sourceStats} layout="vertical" margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} className="stroke-border" />
@@ -227,8 +257,8 @@ function OverviewContent() {
                   />
                   <Tooltip cursor={{ fill: "rgba(99,102,241,0.08)" }} content={<ChartTooltip />} />
                   <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="leads" name="Leads" fill={INDIGO} radius={[0, 4, 4, 0]} barSize={10} />
-                  <Bar dataKey="won" name="Won" fill={EMERALD} radius={[0, 4, 4, 0]} barSize={10} />
+                  <Bar dataKey="leads" name="Leads" fill={INDIGO} radius={[0, 4, 4, 0]} barSize={10} cursor="pointer" onClick={(entry: unknown) => openSource(entry)} />
+                  <Bar dataKey="won" name="Won" fill={EMERALD} radius={[0, 4, 4, 0]} barSize={10} cursor="pointer" onClick={(entry: unknown) => openSource(entry)} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
