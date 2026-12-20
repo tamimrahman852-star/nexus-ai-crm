@@ -1,17 +1,19 @@
 "use client";
 
 import { Suspense, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import Papa from "papaparse";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Columns3, Download, Plus, Search, Table2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Columns3, Download, Plus, Search, Table2, Trash2, Upload, X } from "lucide-react";
 
 import { LeadCopilotDrawer } from "@/components/ai/LeadCopilotDrawer";
 import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
-import { useCrm } from "@/components/crm/crm-provider";
+import { useCrm, type BulkChange } from "@/components/crm/crm-provider";
 import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
+import { InlineMoney, InlineSelect } from "@/components/crm/inline-cells";
 import { LeadFormDialog } from "@/components/crm/lead-form-dialog";
+import { ViewsMenu } from "@/components/crm/views-menu";
 import { useDeleteWithUndo } from "@/components/crm/use-delete-lead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { daysSince, formatCurrency, getLeadActivities, timeAgo } from "@/lib/demo-data";
+import { DEFAULT_FILTERS, IDLE_DAYS, filtersToParams, parseFilters } from "@/lib/pipeline-filters";
 import { cn } from "@/lib/utils";
 import {
   isOpenStage,
@@ -130,18 +133,38 @@ function PipelineView() {
 }
 
 function PipelineContent() {
-  const { leads, activities, now, winChance, members, userId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, addNote } = useCrm();
+  const { leads, activities, now, winChance, members, userId, workspaceId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, patchLead, bulkUpdate, addNote } = useCrm();
   const deleteWithUndo = useDeleteWithUndo();
   const searchParams = useSearchParams();
-  const urlQuery = searchParams.get("q") ?? "";
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [view, setView] = useState<ViewMode>("kanban");
-  const [query, setQuery] = useState(urlQuery);
-  const [priorityFilter, setPriorityFilter] = useState<"all" | LeadPriority>("all");
-  const [sourceFilter, setSourceFilter] = useState<"all" | LeadSource>("all");
-  const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
-  const [stageFilter, setStageFilter] = useState<"all" | LeadStage>("all");
+  // Filters live in the address (?priority=High&view=table), so links, chart bars, and saved views can open them.
+  const initial = parseFilters(searchParams);
+  const [view, setView] = useState<ViewMode>(initial.view);
+  const [query, setQuery] = useState(initial.q);
+  const [priorityFilter, setPriorityFilter] = useState<"all" | LeadPriority>(initial.priority);
+  const [sourceFilter, setSourceFilter] = useState<"all" | LeadSource>(initial.source);
+  const [assigneeFilter, setAssigneeFilter] = useState<string>(initial.assignee);
+  const [stageFilter, setStageFilter] = useState<"all" | LeadStage>(initial.stage);
+  const [idleOnly, setIdleOnly] = useState(initial.idle);
+  const [minScore, setMinScore] = useState(initial.minScore);
+
+  // When the address changes (a saved view, a link from a chart, the header search), adopt it.
+  const addressSignature = filtersToParams(initial).toString();
+  const [syncedSignature, setSyncedSignature] = useState(addressSignature);
+  if (addressSignature !== syncedSignature) {
+    setSyncedSignature(addressSignature);
+    setView(initial.view);
+    setQuery(initial.q);
+    setPriorityFilter(initial.priority);
+    setSourceFilter(initial.source);
+    setAssigneeFilter(initial.assignee);
+    setStageFilter(initial.stage);
+    setIdleOnly(initial.idle);
+    setMinScore(initial.minScore);
+  }
+
   const [sortKey, setSortKey] = useState<SortKey>("aiScore");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   // A link such as /dashboard/pipeline?lead=ID (from the assistant) opens that lead's drawer.
@@ -167,14 +190,15 @@ function PipelineContent() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Keep the field in sync when the header search navigates here.
-  const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
-  if (urlQuery !== syncedUrlQuery) {
-    setSyncedUrlQuery(urlQuery);
-    setQuery(urlQuery);
-  }
+  const hasFilters = query.trim() !== "" || priorityFilter !== "all" || sourceFilter !== "all" || stageFilter !== "all" || assigneeFilter !== "all" || idleOnly || minScore > 0;
 
-  const hasFilters = query.trim() !== "" || priorityFilter !== "all" || sourceFilter !== "all" || stageFilter !== "all" || assigneeFilter !== "all";
+  const currentParams = filtersToParams({ ...DEFAULT_FILTERS, q: query, priority: priorityFilter, source: sourceFilter, stage: stageFilter, assignee: assigneeFilter, idle: idleOnly, minScore, view }).toString();
+  const applyView = (params: string) => router.push(`/dashboard/pipeline${params ? `?${params}` : ""}`);
+
+  // Selection for bulk actions (table view)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -185,13 +209,15 @@ function PipelineContent() {
       if (assigneeFilter === "none" && lead.assignedTo !== null) return false;
       if (assigneeFilter !== "all" && assigneeFilter !== "me" && assigneeFilter !== "none" && lead.assignedTo !== assigneeFilter) return false;
       if (view === "table" && stageFilter !== "all" && lead.stage !== stageFilter) return false;
+      if (idleOnly && !(isOpenStage(lead.stage) && daysSince(lead.lastActivityAt, now) > IDLE_DAYS)) return false;
+      if (minScore > 0 && lead.aiScore < minScore) return false;
       if (!needle) return true;
       return [lead.company, lead.contactName, lead.contactRole, lead.industry, lead.email]
         .join(" ")
         .toLowerCase()
         .includes(needle);
     });
-  }, [leads, query, priorityFilter, sourceFilter, stageFilter, assigneeFilter, userId, view]);
+  }, [leads, query, priorityFilter, sourceFilter, stageFilter, assigneeFilter, idleOnly, minScore, now, userId, view]);
 
   const byStage = useMemo(() => {
     const groups = {} as Record<LeadStage, Lead[]>;
@@ -258,6 +284,8 @@ function PipelineContent() {
     setSourceFilter("all");
     setStageFilter("all");
     setAssigneeFilter("all");
+    setIdleOnly(false);
+    setMinScore(0);
   }
 
   function toggleSort(key: SortKey) {
@@ -276,13 +304,52 @@ function PipelineContent() {
     void moveLead(draggableId, destination.droppableId);
   }
 
-  function handleExport() {
-    if (sorted.length === 0) {
+  const visibleSelected = sorted.filter((lead) => selectedIds.has(lead.id));
+  const allVisibleSelected = sorted.length > 0 && visibleSelected.length === sorted.length;
+
+  function toggleSelected(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (allVisibleSelected) sorted.forEach((lead) => next.delete(lead.id));
+      else sorted.forEach((lead) => next.add(lead.id));
+      return next;
+    });
+  }
+
+  async function handleBulkChange(change: BulkChange, description: string) {
+    setBulkBusy(true);
+    try {
+      const result = await bulkUpdate(visibleSelected.map((lead) => lead.id), change);
+      if (result.done > 0) toast.success(`${description}: ${result.done} ${result.done === 1 ? "lead" : "leads"} updated`);
+      if (result.failed > 0) toast.error(`${result.failed} could not be changed. ${result.firstError ?? ""}`.trim());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    const result = await deleteWithUndo(visibleSelected.map((lead) => lead.id));
+    setSelectedIds(new Set());
+    setBulkDeleteOpen(false);
+    return result;
+  }
+
+  function handleExport(list: Lead[] = sorted) {
+    if (list.length === 0) {
       toast.error("There are no leads to export. Clear your filters and try again.");
       return;
     }
 
-    const rows = sorted.map((lead) => ({
+    const rows = list.map((lead) => ({
       company: safeCell(lead.company),
       contactName: safeCell(lead.contactName),
       contactRole: safeCell(lead.contactRole),
@@ -401,10 +468,11 @@ function PipelineContent() {
               </Button>
             </>
           )}
-          <Button variant="outline" size="sm" onClick={handleExport}>
+          <Button variant="outline" size="sm" onClick={() => handleExport()}>
             <Download className="size-4" aria-hidden />
             Export CSV
           </Button>
+          <ViewsMenu workspaceId={workspaceId} currentParams={currentParams} onApply={applyView} />
           <Tabs value={view} onValueChange={(value) => setView(value as ViewMode)}>
             <TabsList>
               <TabsTrigger value="kanban">
@@ -506,6 +574,17 @@ function PipelineContent() {
               ))}
             </SelectContent>
           </Select>
+        )}
+
+        <Button variant={idleOnly ? "default" : "outline"} size="sm" className="h-9" aria-pressed={idleOnly} onClick={() => setIdleOnly((value) => !value)}>
+          <Clock className="size-4" aria-hidden />
+          Idle {IDLE_DAYS}+ days
+        </Button>
+        {minScore > 0 && (
+          <Button variant="default" size="sm" className="h-9" onClick={() => setMinScore(0)} aria-label={`AI score ${minScore} or more. Remove this filter`}>
+            AI score {minScore}+
+            <X className="size-3.5" aria-hidden />
+          </Button>
         )}
 
         {hasFilters && (
@@ -611,87 +690,186 @@ function PipelineContent() {
           </div>
         </DragDropContext>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>
-                  <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("company")}>
-                    Company {sortIcon("company")}
-                  </button>
-                </TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead>Stage</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Source</TableHead>
-                <TableHead>Owner</TableHead>
-                <TableHead className="text-right">
-                  <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("dealValue")}>
-                    Deal value {sortIcon("dealValue")}
-                  </button>
-                </TableHead>
-                <TableHead className="text-right">
-                  <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("aiScore")}>
-                    AI score {sortIcon("aiScore")}
-                  </button>
-                </TableHead>
-                <TableHead>
-                  <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("lastActivityAt")}>
-                    Last activity {sortIcon("lastActivityAt")}
-                  </button>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sorted.length === 0 ? (
+        <div className="space-y-3">
+          {canWrite && visibleSelected.length > 0 && (
+            <div role="toolbar" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-lg border bg-indigo-500/10 px-3 py-2">
+              <span className="text-sm font-medium">{visibleSelected.length} selected</span>
+              <Select disabled={bulkBusy} value="" onValueChange={(value) => void handleBulkChange({ stage: value as LeadStage }, `Moved to ${value}`)}>
+                <SelectTrigger aria-label="Move selected leads to a stage" className="h-8 w-36 bg-background">
+                  <SelectValue placeholder="Move to stage" />
+                </SelectTrigger>
+                <SelectContent>
+                  {LEAD_STAGES.map((stage) => (
+                    <SelectItem key={stage} value={stage}>
+                      {stage}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select disabled={bulkBusy} value="" onValueChange={(value) => void handleBulkChange({ priority: value as LeadPriority }, `Priority set to ${value}`)}>
+                <SelectTrigger aria-label="Set priority for selected leads" className="h-8 w-36 bg-background">
+                  <SelectValue placeholder="Set priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  {LEAD_PRIORITIES.map((priority) => (
+                    <SelectItem key={priority} value={priority}>
+                      {priority}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                disabled={bulkBusy}
+                value=""
+                onValueChange={(value) => void handleBulkChange({ assignedTo: value === "unassigned" ? null : value }, value === "unassigned" ? "Unassigned" : `Assigned to ${members.find((member) => member.userId === value)?.name ?? "a teammate"}`)}
+              >
+                <SelectTrigger aria-label="Assign selected leads" className="h-8 w-36 bg-background">
+                  <SelectValue placeholder="Assign to" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                  {members
+                    .filter((member) => member.role !== "viewer")
+                    .map((member) => (
+                      <SelectItem key={member.userId} value={member.userId}>
+                        {member.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="sm" className="h-8 bg-background" onClick={() => handleExport(visibleSelected)}>
+                <Download className="size-4" aria-hidden />
+                Export
+              </Button>
+              <Button variant="outline" size="sm" className="h-8 bg-background text-destructive hover:text-destructive" onClick={() => setBulkDeleteOpen(true)}>
+                <Trash2 className="size-4" aria-hidden />
+                Delete
+              </Button>
+              <Button variant="ghost" size="sm" className="ml-auto h-8" onClick={() => setSelectedIds(new Set())}>
+                Clear selection
+              </Button>
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-xl border bg-card">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
-                    No leads match these filters.{" "}
-                    <button type="button" className="font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400" onClick={clearFilters}>
-                      Clear filters
+                  {canWrite && (
+                    <TableHead className="w-10">
+                      <input type="checkbox" aria-label="Select all leads shown" checked={allVisibleSelected} onChange={toggleAllVisible} className="size-4 accent-indigo-600" />
+                    </TableHead>
+                  )}
+                  <TableHead>
+                    <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("company")}>
+                      Company {sortIcon("company")}
                     </button>
-                  </TableCell>
+                  </TableHead>
+                  <TableHead>Contact</TableHead>
+                  <TableHead>Stage</TableHead>
+                  <TableHead>Priority</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Owner</TableHead>
+                  <TableHead className="text-right">
+                    <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("dealValue")}>
+                      Deal value {sortIcon("dealValue")}
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("aiScore")}>
+                      AI score {sortIcon("aiScore")}
+                    </button>
+                  </TableHead>
+                  <TableHead className="text-right">Win chance</TableHead>
+                  <TableHead>
+                    <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("lastActivityAt")}>
+                      Last activity {sortIcon("lastActivityAt")}
+                    </button>
+                  </TableHead>
                 </TableRow>
-              ) : (
-                sorted.map((lead) => (
-                  <TableRow
-                    key={lead.id}
-                    tabIndex={0}
-                    onClick={() => openLead(lead)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") openLead(lead);
-                    }}
-                    className="cursor-pointer focus-visible:bg-muted focus-visible:outline-none"
-                  >
-                    <TableCell>
-                      <p className="font-medium">{lead.company}</p>
-                      <p className="text-xs text-muted-foreground">{lead.industry}</p>
+              </TableHeader>
+              <TableBody>
+                {sorted.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={canWrite ? 11 : 10} className="py-12 text-center text-sm text-muted-foreground">
+                      No leads match these filters.{" "}
+                      <button type="button" className="font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400" onClick={clearFilters}>
+                        Clear filters
+                      </button>
                     </TableCell>
-                    <TableCell>
-                      <p>{lead.contactName}</p>
-                      <p className="text-xs text-muted-foreground">{lead.contactRole}</p>
-                    </TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-2">
-                        <span className={cn("size-2 rounded-full", STAGE_DOT[lead.stage])} aria-hidden />
-                        {lead.stage}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={cn("font-normal", PRIORITY_STYLE[lead.priority])}>
-                        {lead.priority}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{lead.source}</TableCell>
-                    <TableCell className="text-muted-foreground">{lead.owner || "Unassigned"}</TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">{formatCurrency(lead.dealValue)}</TableCell>
-                    <TableCell className={cn("text-right font-semibold tabular-nums", scoreClass(lead.aiScore))}>{lead.aiScore}</TableCell>
-                    <TableCell className="text-muted-foreground">{timeAgo(lead.lastActivityAt, now)}</TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ) : (
+                  sorted.map((lead) => {
+                    const chance = winChance(lead);
+                    return (
+                      <TableRow
+                        key={lead.id}
+                        tabIndex={0}
+                        data-lead-row={lead.company}
+                        onClick={() => openLead(lead)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") openLead(lead);
+                        }}
+                        className={cn("cursor-pointer focus-visible:bg-muted focus-visible:outline-none", selectedIds.has(lead.id) && "bg-indigo-500/5")}
+                      >
+                        {canWrite && (
+                          <TableCell onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                            <input type="checkbox" aria-label={`Select ${lead.company}`} checked={selectedIds.has(lead.id)} onChange={() => toggleSelected(lead.id)} className="size-4 accent-indigo-600" />
+                          </TableCell>
+                        )}
+                        <TableCell>
+                          <p className="font-medium">{lead.company}</p>
+                          <p className="text-xs text-muted-foreground">{lead.industry}</p>
+                        </TableCell>
+                        <TableCell>
+                          <p>{lead.contactName}</p>
+                          <p className="text-xs text-muted-foreground">{lead.contactRole}</p>
+                        </TableCell>
+                        <TableCell>
+                          {canWrite ? (
+                            <InlineSelect<LeadStage> value={lead.stage} label={`Stage for ${lead.company}`} options={LEAD_STAGES.map((stage) => ({ value: stage, label: stage }))} onChange={(stage) => moveLead(lead.id, stage)} />
+                          ) : (
+                            <span className="inline-flex items-center gap-2">
+                              <span className={cn("size-2 rounded-full", STAGE_DOT[lead.stage])} aria-hidden />
+                              {lead.stage}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {canWrite ? (
+                            <InlineSelect<LeadPriority> value={lead.priority} label={`Priority for ${lead.company}`} options={LEAD_PRIORITIES.map((priority) => ({ value: priority, label: priority }))} onChange={(priority) => patchLead(lead.id, { priority })} />
+                          ) : (
+                            <Badge variant="outline" className={cn("font-normal", PRIORITY_STYLE[lead.priority])}>
+                              {lead.priority}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{lead.source}</TableCell>
+                        <TableCell>
+                          {canWrite ? (
+                            <InlineSelect<string>
+                              value={lead.assignedTo ?? "unassigned"}
+                              label={`Owner of ${lead.company}`}
+                              options={[{ value: "unassigned", label: lead.assignedTo === null && lead.owner ? lead.owner : "Unassigned" }, ...members.filter((member) => member.role !== "viewer").map((member) => ({ value: member.userId, label: member.name }))]}
+                              onChange={(value) => patchLead(lead.id, { assignedTo: value === "unassigned" ? null : value })}
+                            />
+                          ) : (
+                            <span className="text-muted-foreground">{lead.owner || "Unassigned"}</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {canWrite ? <InlineMoney value={lead.dealValue} label={`Deal value for ${lead.company}`} onSave={(dealValue) => patchLead(lead.id, { dealValue })} /> : <span className="font-medium tabular-nums">{formatCurrency(lead.dealValue)}</span>}
+                        </TableCell>
+                        <TableCell className={cn("text-right font-semibold tabular-nums", scoreClass(lead.aiScore))}>{lead.aiScore}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{chance === null ? "–" : `${chance}%`}</TableCell>
+                        <TableCell className="text-muted-foreground">{timeAgo(lead.lastActivityAt, now)}</TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </div>
       )}
 
@@ -716,6 +894,16 @@ function PipelineContent() {
         title={deletingLead ? `Delete ${deletingLead.company}?` : "Delete lead?"}
         description="This removes the lead and its activity history. You can undo for a few seconds, but undo does not bring the history back."
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmDeleteDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        title={`Delete ${visibleSelected.length} ${visibleSelected.length === 1 ? "lead" : "leads"}?`}
+        description="This removes the leads and their activity history. Admins can delete any lead; other roles can only delete leads they created. You can undo for a few seconds, but undo does not bring the history back."
+        onConfirm={async () => {
+          await handleBulkDelete();
+        }}
       />
     </div>
   );
