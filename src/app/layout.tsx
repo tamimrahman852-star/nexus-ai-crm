@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans } from "next/font/google";
 import "./globals.css";
+import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
   },
   description:
     "NexusAI CRM scores every lead, explains why it matters, and drafts the follow-up. Explore the live demo with no sign-up.",
+  appleWebApp: { capable: true, title: "NexusAI", statusBarStyle: "default" },
   openGraph: {
     title: "NexusAI CRM",
     description: "AI-powered lead scoring, pipeline, and outreach automation.",
@@ -37,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={`${sans.className} min-h-dvh bg-background text-foreground antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {children}
+          <RegisterServiceWorker />
           <Toaster position="bottom-right" />
         </ThemeProvider>
       </body>

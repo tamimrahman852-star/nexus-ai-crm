@@ -14,6 +14,7 @@ import {
   Check,
   ChevronsUpDown,
   Columns3,
+  Download,
   LayoutDashboard,
   Menu,
   Plug,
@@ -38,6 +39,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CommandPalette } from "@/components/dashboard/command-palette";
+import { useInstallPrompt } from "@/components/pwa/use-install";
 import { useCrm } from "@/components/crm/crm-provider";
 import { timeAgo } from "@/lib/demo-data";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -53,6 +55,8 @@ interface NavItem {
   exact?: boolean;
 }
 
+const MOBILE_NAV_HREFS = ["/dashboard", "/dashboard/pipeline", "/dashboard/tasks", "/dashboard/assistant"];
+
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/assistant", label: "Assistant", icon: Bot },
@@ -62,6 +66,8 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
+
+const MOBILE_NAV = MOBILE_NAV_HREFS.map((href) => NAV_ITEMS.find((item) => item.href === href)).filter((item): item is NavItem => item !== undefined);
 
 interface Workspace {
   id: string;
@@ -223,6 +229,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const { canInstall, install } = useInstallPrompt();
   const { tasks, now } = useCrm();
   const overdueTasks = tasks.filter((task) => !task.isDone && task.dueAt !== null && new Date(task.dueAt).getTime() < now.getTime()).length;
   const badges: Record<string, number> = { "/dashboard/tasks": overdueTasks };
@@ -404,6 +411,12 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
                     </Link>
                   </DropdownMenuItem>
                 )}
+                {canInstall && (
+                  <DropdownMenuItem onSelect={() => void install()}>
+                    <Download className="size-4" />
+                    Install the app
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => void handleSignOut()}>
                   <LogOut className="size-4" />
                   {mode === "guest" ? "Exit demo" : "Sign out"}
@@ -423,7 +436,26 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
           </div>
         )}
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 pb-24 md:p-6 md:pb-6">{children}</main>
+
+        {/* Thumb-reach navigation on phones. The full menu stays one tap away under "More". */}
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+          {MOBILE_NAV.map((item) => {
+            const activeItem = isActive(pathname, item);
+            const badge = badges[item.href] ?? 0;
+            return (
+              <Link key={item.href} href={item.href} aria-current={activeItem ? "page" : undefined} className={cn("relative flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium outline-none focus-visible:bg-muted", activeItem ? "text-indigo-600 dark:text-indigo-400" : "text-muted-foreground")}>
+                <item.icon className="size-5" aria-hidden />
+                {item.label}
+                {badge > 0 && <span className="absolute right-1/4 top-1 size-2 rounded-full bg-red-500" aria-hidden />}
+              </Link>
+            );
+          })}
+          <button type="button" onClick={() => setMobileOpen(true)} className="flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium text-muted-foreground outline-none focus-visible:bg-muted">
+            <Menu className="size-5" aria-hidden />
+            More
+          </button>
+        </nav>
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </div>
     </div>
