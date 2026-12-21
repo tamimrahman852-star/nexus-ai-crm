@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Bookmark, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -19,6 +20,7 @@ interface ViewsMenuProps {
 
 /** Built-in and personal saved views of the pipeline. */
 export function ViewsMenu({ workspaceId, currentParams, onApply }: ViewsMenuProps) {
+  const { t } = useI18n();
   const [saved, setSaved] = useState<SavedView[]>(() => loadSavedViews(workspaceId));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [name, setName] = useState("");
@@ -75,7 +77,7 @@ export function ViewsMenu({ workspaceId, currentParams, onApply }: ViewsMenuProp
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm">
             <Bookmark className="size-4" aria-hidden />
-            Views
+            {t("pipeline.views")}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">

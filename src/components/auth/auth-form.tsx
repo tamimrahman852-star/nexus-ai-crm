@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/auth/constants";
@@ -28,6 +29,7 @@ function friendlyError(message: string): string {
 }
 
 export function AuthForm({ mode, configured }: AuthFormProps) {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
   const confirmationFailed = searchParams.get("error") === "confirmation";
@@ -107,9 +109,9 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
 
   return (
     <div className="rounded-xl border bg-card p-6 shadow-xs sm:p-8">
-      <h1 className="text-2xl font-semibold tracking-tight">{isSignup ? "Create your account" : "Welcome back"}</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{isSignup ? t("auth.create") : t("auth.welcome")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        {isSignup ? "Save your own leads and pipeline in a private workspace." : "Log in to open your workspace."}
+        {isSignup ? t("auth.createSub") : t("auth.loginSub")}
       </p>
 
       {!configured && (
@@ -122,7 +124,7 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
         {isSignup && (
           <div>
             <label htmlFor="auth-name" className="mb-1.5 block text-sm font-medium">
-              Full name
+              {t("auth.name")}
             </label>
             <Input id="auth-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" disabled={!configured || loading} />
           </div>
@@ -130,7 +132,7 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
 
         <div>
           <label htmlFor="auth-email" className="mb-1.5 block text-sm font-medium">
-            Email
+            {t("auth.email")}
           </label>
           <Input
             id="auth-email"
@@ -145,7 +147,7 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
 
         <div>
           <label htmlFor="auth-password" className="mb-1.5 block text-sm font-medium">
-            Password
+            {t("auth.password")}
           </label>
           <div className="relative">
             <Input
@@ -184,27 +186,27 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
 
         <Button type="submit" disabled={!configured || loading} className="w-full bg-indigo-600 text-white hover:bg-indigo-500">
           {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {isSignup ? "Create account" : "Log in"}
+          {isSignup ? t("auth.signup") : t("auth.login")}
         </Button>
       </form>
 
       <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
-        or
+        {t("auth.or")}
         <span className="h-px flex-1 bg-border" />
       </div>
 
       <a href="/demo" className="inline-flex h-9 w-full items-center justify-center rounded-md border bg-background text-sm font-medium shadow-xs transition-colors hover:bg-accent">
-        Continue as guest (no sign-up)
+        {t("auth.guest")}
       </a>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        {isSignup ? "Already have an account?" : "New to NexusAI CRM?"}{" "}
+        {isSignup ? t("auth.haveAccount") : t("auth.newHere")}{" "}
         <Link
           href={`${isSignup ? "/login" : "/signup"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}
           className="font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400"
         >
-          {isSignup ? "Log in" : "Create an account"}
+          {isSignup ? t("auth.login") : t("auth.createLink")}
         </Link>
       </p>
     </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -10,7 +11,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <span className="grid size-7 place-items-center rounded-md bg-indigo-600 text-sm font-bold text-white">N</span>
           NexusAI CRM
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <LanguageToggle />
+          <ThemeToggle />
+        </div>
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-8">
         <div className="w-full max-w-md">{children}</div>

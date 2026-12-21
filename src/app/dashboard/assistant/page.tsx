@@ -7,9 +7,11 @@ import { Bot, Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
 import { RichText } from "@/components/assistant/rich-text";
 import { useCrm } from "@/components/crm/crm-provider";
 import { DataGate } from "@/components/crm/data-gate";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { SUPPORTED_QUESTIONS } from "@/lib/assistant/mock";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 
 interface Message {
@@ -32,11 +34,12 @@ const TOOL_LABEL: Record<string, string> = {
 };
 
 export default function AssistantPage() {
+  const { t } = useI18n();
   return (
     <div className="mx-auto flex h-[calc(100dvh-9.5rem)] max-w-3xl flex-col gap-4 md:h-[calc(100dvh-10.5rem)]">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Assistant</h1>
-        <p className="text-sm text-muted-foreground">Ask about your pipeline in plain words. It reads your leads, tasks, and emails, and never changes anything.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("assistant.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("assistant.subtitle")}</p>
       </div>
       <DataGate>
         <Suspense>
@@ -48,6 +51,7 @@ export default function AssistantPage() {
 }
 
 function Chat() {
+  const { t, locale } = useI18n();
   const { mode, leads, activities, tasks, members } = useCrm();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -120,21 +124,22 @@ function Chat() {
               <Sparkles className="size-6" aria-hidden />
             </span>
             <div>
-              <p className="font-medium">What would you like to know?</p>
-              <p className="mt-1 max-w-md text-sm text-muted-foreground">Try one of these, or ask about any company by name.</p>
+              <p className="font-medium">{t("assistant.empty")}</p>
+              <p className="mt-1 max-w-md text-sm text-muted-foreground">{t("assistant.emptyHint")}</p>
             </div>
             <div className="flex max-w-xl flex-wrap justify-center gap-2">
-              {SUPPORTED_QUESTIONS.map((question) => (
+              {SUPPORTED_QUESTIONS.map((question, index) => (
                 <button
                   key={question}
                   type="button"
                   onClick={() => void ask(question)}
                   className="rounded-full border px-3 py-1.5 text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-indigo-500"
                 >
-                  {question}
+                  {t(`assistant.q${index + 1}` as MessageKey)}
                 </button>
               ))}
             </div>
+            {locale === "bn" && <p className="max-w-md text-xs text-muted-foreground">{t("assistant.langNote")}</p>}
           </div>
         )}
 
@@ -176,7 +181,7 @@ function Chat() {
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about your pipeline"
+            placeholder={t("assistant.placeholder")}
             maxLength={2000}
             rows={1}
             className="max-h-32 min-h-10 resize-none"

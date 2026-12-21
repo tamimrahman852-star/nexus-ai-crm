@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,7 @@ function readHidden(workspaceId: string): boolean {
  * workspace, so it can never claim progress that did not happen. It disappears once everything is done.
  */
 export function OnboardingCard() {
+  const { t } = useI18n();
   const { mode, workspaceId, leads, activities, tasks, rules, members, emails, canWrite } = useCrm();
   const [hidden, setHidden] = useState(() => readHidden(workspaceId));
 
@@ -53,9 +55,9 @@ export function OnboardingCard() {
       <CardContent className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-semibold">Get set up</h2>
+            <h2 className="font-semibold">{t("onboarding.title")}</h2>
             <p className="text-sm text-muted-foreground">
-              {finished} of {steps.length} done
+              {t("onboarding.progress", { done: finished, total: steps.length })}
             </p>
           </div>
           <button type="button" onClick={hide} aria-label="Hide the setup checklist" className="rounded p-1 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">

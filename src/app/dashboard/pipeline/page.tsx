@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Columns3, Download, Plus, Searc
 import { LeadCopilotDrawer } from "@/components/ai/LeadCopilotDrawer";
 import { ConfirmDeleteDialog } from "@/components/crm/confirm-delete-dialog";
 import { useCrm, type BulkChange } from "@/components/crm/crm-provider";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
 import { InlineMoney, InlineSelect } from "@/components/crm/inline-cells";
 import { LeadFormDialog } from "@/components/crm/lead-form-dialog";
@@ -133,6 +134,7 @@ function PipelineView() {
 }
 
 function PipelineContent() {
+  const { t, stage: stageLabel, priority: priorityLabel } = useI18n();
   const { leads, activities, now, winChance, members, userId, workspaceId, canWrite, isAdmin, createLead, createLeads, updateLead, moveLead, patchLead, bulkUpdate, addNote } = useCrm();
   const deleteWithUndo = useDeleteWithUndo();
   const searchParams = useSearchParams();
@@ -440,7 +442,7 @@ function PipelineContent() {
     <div className="mx-auto max-w-[1600px] space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pipeline</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("pipeline.title")}</h1>
           <p className="text-sm text-muted-foreground">
             {filtered.length} {filtered.length === 1 ? "lead" : "leads"}
             {hasFilters ? " match your filters" : " in this workspace"}. Drag a card to change its stage, or select it to open the AI copilot.
@@ -460,28 +462,28 @@ function PipelineContent() {
             <>
               <Button size="sm" onClick={openCreate} className="bg-indigo-600 text-white hover:bg-indigo-500">
                 <Plus className="size-4" aria-hidden />
-                New lead
+                {t("pipeline.newLead")}
               </Button>
               <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
                 <Upload className="size-4" aria-hidden />
-                Import CSV
+                {t("pipeline.import")}
               </Button>
             </>
           )}
           <Button variant="outline" size="sm" onClick={() => handleExport()}>
             <Download className="size-4" aria-hidden />
-            Export CSV
+            {t("pipeline.export")}
           </Button>
           <ViewsMenu workspaceId={workspaceId} currentParams={currentParams} onApply={applyView} />
           <Tabs value={view} onValueChange={(value) => setView(value as ViewMode)}>
             <TabsList>
               <TabsTrigger value="kanban">
                 <Columns3 className="size-4" aria-hidden />
-                Board
+                {t("pipeline.board")}
               </TabsTrigger>
               <TabsTrigger value="table">
                 <Table2 className="size-4" aria-hidden />
-                Table
+                {t("pipeline.table")}
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -508,21 +510,21 @@ function PipelineContent() {
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter by company, contact, or industry"
-            aria-label="Filter leads"
+            placeholder={t("pipeline.filter")}
+            aria-label={t("pipeline.filter")}
             className="h-9 pl-9"
           />
         </div>
 
         <Select value={priorityFilter} onValueChange={(value) => setPriorityFilter(value as "all" | LeadPriority)}>
           <SelectTrigger className="h-9 w-36" aria-label="Filter by priority">
-            <SelectValue placeholder="Priority" />
+            <SelectValue placeholder={t("pipeline.priorityPlaceholder")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All priorities</SelectItem>
+            <SelectItem value="all">{t("pipeline.allPriorities")}</SelectItem>
             {LEAD_PRIORITIES.map((priority) => (
               <SelectItem key={priority} value={priority}>
-                {priority}
+                {priorityLabel(priority)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -530,10 +532,10 @@ function PipelineContent() {
 
         <Select value={sourceFilter} onValueChange={(value) => setSourceFilter(value as "all" | LeadSource)}>
           <SelectTrigger className="h-9 w-40" aria-label="Filter by source">
-            <SelectValue placeholder="Source" />
+            <SelectValue placeholder={t("pipeline.sourcePlaceholder")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All sources</SelectItem>
+            <SelectItem value="all">{t("pipeline.allSources")}</SelectItem>
             {LEAD_SOURCES.map((source) => (
               <SelectItem key={source} value={source}>
                 {source}
@@ -544,12 +546,12 @@ function PipelineContent() {
 
         <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
           <SelectTrigger className="h-9 w-44" aria-label="Filter by assignee">
-            <SelectValue placeholder="Assigned to" />
+            <SelectValue placeholder={t("pipeline.assigneePlaceholder")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Anyone</SelectItem>
-            <SelectItem value="me">Assigned to me</SelectItem>
-            <SelectItem value="none">Unassigned</SelectItem>
+            <SelectItem value="all">{t("pipeline.anyone")}</SelectItem>
+            <SelectItem value="me">{t("pipeline.assignedToMe")}</SelectItem>
+            <SelectItem value="none">{t("pipeline.unassigned")}</SelectItem>
             {members
               .filter((member) => member.userId !== userId)
               .map((member) => (
@@ -563,13 +565,13 @@ function PipelineContent() {
         {view === "table" && (
           <Select value={stageFilter} onValueChange={(value) => setStageFilter(value as "all" | LeadStage)}>
             <SelectTrigger className="h-9 w-40" aria-label="Filter by stage">
-              <SelectValue placeholder="Stage" />
+              <SelectValue placeholder={t("pipeline.stagePlaceholder")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All stages</SelectItem>
+              <SelectItem value="all">{t("pipeline.allStages")}</SelectItem>
               {LEAD_STAGES.map((stage) => (
                 <SelectItem key={stage} value={stage}>
-                  {stage}
+                  {stageLabel(stage)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -578,11 +580,11 @@ function PipelineContent() {
 
         <Button variant={idleOnly ? "default" : "outline"} size="sm" className="h-9" aria-pressed={idleOnly} onClick={() => setIdleOnly((value) => !value)}>
           <Clock className="size-4" aria-hidden />
-          Idle {IDLE_DAYS}+ days
+          {t("pipeline.idle", { days: IDLE_DAYS })}
         </Button>
         {minScore > 0 && (
           <Button variant="default" size="sm" className="h-9" onClick={() => setMinScore(0)} aria-label={`AI score ${minScore} or more. Remove this filter`}>
-            AI score {minScore}+
+            {t("pipeline.minScore", { n: minScore })}
             <X className="size-3.5" aria-hidden />
           </Button>
         )}
@@ -590,7 +592,7 @@ function PipelineContent() {
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
             <X className="size-4" aria-hidden />
-            Clear filters
+            {t("common.clearFilters")}
           </Button>
         )}
       </div>
@@ -603,10 +605,10 @@ function PipelineContent() {
               const total = columnLeads.reduce((sum, lead) => sum + lead.dealValue, 0);
 
               return (
-                <section key={stage} aria-label={`${stage} column`} className="flex w-72 shrink-0 flex-col rounded-xl bg-muted/50">
+                <section key={stage} aria-label={`${stage} ${t("pipeline.column")}`} className="flex w-72 shrink-0 flex-col rounded-xl bg-muted/50">
                   <header className="flex items-center gap-2 px-3 py-2.5">
                     <span className={cn("size-2 rounded-full", STAGE_DOT[stage])} aria-hidden />
-                    <h2 className="text-sm font-semibold">{stage}</h2>
+                    <h2 className="text-sm font-semibold">{stageLabel(stage)}</h2>
                     <span className="text-xs text-muted-foreground">{columnLeads.length}</span>
                     <span className="ml-auto text-xs tabular-nums text-muted-foreground">{formatCurrency(total, true)}</span>
                   </header>
@@ -651,7 +653,7 @@ function PipelineContent() {
                                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                                     <span className="text-sm font-semibold tabular-nums">{formatCurrency(lead.dealValue)}</span>
                                     <Badge variant="outline" className={cn("font-normal", PRIORITY_STYLE[lead.priority])}>
-                                      {lead.priority}
+                                      {priorityLabel(lead.priority)}
                                     </Badge>
                                     {isOpenStage(lead.stage) && winChance(lead) !== null && (
                                       <span className="text-xs text-muted-foreground" title="Estimated win chance, learned from your closed deals">
@@ -678,7 +680,7 @@ function PipelineContent() {
                         {provided.placeholder}
                         {columnLeads.length === 0 && !snapshot.isDraggingOver && (
                           <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                            {hasFilters ? "No leads match the filters." : "Drop a deal here."}
+                            {hasFilters ? t("pipeline.noMatch") : t("pipeline.dropHere")}
                           </p>
                         )}
                       </div>
@@ -693,27 +695,27 @@ function PipelineContent() {
         <div className="space-y-3">
           {canWrite && visibleSelected.length > 0 && (
             <div role="toolbar" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 rounded-lg border bg-indigo-500/10 px-3 py-2">
-              <span className="text-sm font-medium">{visibleSelected.length} selected</span>
+              <span className="text-sm font-medium">{t("bulk.selected", { n: visibleSelected.length })}</span>
               <Select disabled={bulkBusy} value="" onValueChange={(value) => void handleBulkChange({ stage: value as LeadStage }, `Moved to ${value}`)}>
                 <SelectTrigger aria-label="Move selected leads to a stage" className="h-8 w-36 bg-background">
-                  <SelectValue placeholder="Move to stage" />
+                  <SelectValue placeholder={t("bulk.moveTo")} />
                 </SelectTrigger>
                 <SelectContent>
                   {LEAD_STAGES.map((stage) => (
                     <SelectItem key={stage} value={stage}>
-                      {stage}
+                      {stageLabel(stage)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Select disabled={bulkBusy} value="" onValueChange={(value) => void handleBulkChange({ priority: value as LeadPriority }, `Priority set to ${value}`)}>
                 <SelectTrigger aria-label="Set priority for selected leads" className="h-8 w-36 bg-background">
-                  <SelectValue placeholder="Set priority" />
+                  <SelectValue placeholder={t("bulk.setPriority")} />
                 </SelectTrigger>
                 <SelectContent>
                   {LEAD_PRIORITIES.map((priority) => (
                     <SelectItem key={priority} value={priority}>
-                      {priority}
+                      {priorityLabel(priority)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -724,10 +726,10 @@ function PipelineContent() {
                 onValueChange={(value) => void handleBulkChange({ assignedTo: value === "unassigned" ? null : value }, value === "unassigned" ? "Unassigned" : `Assigned to ${members.find((member) => member.userId === value)?.name ?? "a teammate"}`)}
               >
                 <SelectTrigger aria-label="Assign selected leads" className="h-8 w-36 bg-background">
-                  <SelectValue placeholder="Assign to" />
+                  <SelectValue placeholder={t("bulk.assign")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                  <SelectItem value="unassigned">{t("pipeline.unassigned")}</SelectItem>
                   {members
                     .filter((member) => member.role !== "viewer")
                     .map((member) => (
@@ -739,14 +741,14 @@ function PipelineContent() {
               </Select>
               <Button variant="outline" size="sm" className="h-8 bg-background" onClick={() => handleExport(visibleSelected)}>
                 <Download className="size-4" aria-hidden />
-                Export
+                {t("bulk.export")}
               </Button>
               <Button variant="outline" size="sm" className="h-8 bg-background text-destructive hover:text-destructive" onClick={() => setBulkDeleteOpen(true)}>
                 <Trash2 className="size-4" aria-hidden />
                 Delete
               </Button>
               <Button variant="ghost" size="sm" className="ml-auto h-8" onClick={() => setSelectedIds(new Set())}>
-                Clear selection
+                {t("bulk.clear")}
               </Button>
             </div>
           )}
@@ -762,28 +764,28 @@ function PipelineContent() {
                   )}
                   <TableHead>
                     <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("company")}>
-                      Company {sortIcon("company")}
+                      {t("col.company")} {sortIcon("company")}
                     </button>
                   </TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Stage</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Owner</TableHead>
+                  <TableHead>{t("col.contact")}</TableHead>
+                  <TableHead>{t("col.stage")}</TableHead>
+                  <TableHead>{t("col.priority")}</TableHead>
+                  <TableHead>{t("col.source")}</TableHead>
+                  <TableHead>{t("col.owner")}</TableHead>
                   <TableHead className="text-right">
                     <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("dealValue")}>
-                      Deal value {sortIcon("dealValue")}
+                      {t("col.value")} {sortIcon("dealValue")}
                     </button>
                   </TableHead>
                   <TableHead className="text-right">
                     <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("aiScore")}>
-                      AI score {sortIcon("aiScore")}
+                      {t("col.score")} {sortIcon("aiScore")}
                     </button>
                   </TableHead>
-                  <TableHead className="text-right">Win chance</TableHead>
+                  <TableHead className="text-right">{t("col.win")}</TableHead>
                   <TableHead>
                     <button type="button" className="inline-flex items-center gap-1.5 font-medium" onClick={() => toggleSort("lastActivityAt")}>
-                      Last activity {sortIcon("lastActivityAt")}
+                      {t("col.last")} {sortIcon("lastActivityAt")}
                     </button>
                   </TableHead>
                 </TableRow>
@@ -827,20 +829,20 @@ function PipelineContent() {
                         </TableCell>
                         <TableCell>
                           {canWrite ? (
-                            <InlineSelect<LeadStage> value={lead.stage} label={`Stage for ${lead.company}`} options={LEAD_STAGES.map((stage) => ({ value: stage, label: stage }))} onChange={(stage) => moveLead(lead.id, stage)} />
+                            <InlineSelect<LeadStage> value={lead.stage} label={`Stage for ${lead.company}`} options={LEAD_STAGES.map((stage) => ({ value: stage, label: stageLabel(stage) }))} onChange={(stage) => moveLead(lead.id, stage)} />
                           ) : (
                             <span className="inline-flex items-center gap-2">
                               <span className={cn("size-2 rounded-full", STAGE_DOT[lead.stage])} aria-hidden />
-                              {lead.stage}
+                              {stageLabel(lead.stage)}
                             </span>
                           )}
                         </TableCell>
                         <TableCell>
                           {canWrite ? (
-                            <InlineSelect<LeadPriority> value={lead.priority} label={`Priority for ${lead.company}`} options={LEAD_PRIORITIES.map((priority) => ({ value: priority, label: priority }))} onChange={(priority) => patchLead(lead.id, { priority })} />
+                            <InlineSelect<LeadPriority> value={lead.priority} label={`Priority for ${lead.company}`} options={LEAD_PRIORITIES.map((priority) => ({ value: priority, label: priorityLabel(priority) }))} onChange={(priority) => patchLead(lead.id, { priority })} />
                           ) : (
                             <Badge variant="outline" className={cn("font-normal", PRIORITY_STYLE[lead.priority])}>
-                              {lead.priority}
+                              {priorityLabel(lead.priority)}
                             </Badge>
                           )}
                         </TableCell>

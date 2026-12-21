@@ -80,6 +80,12 @@
   }
 }
 
+/* Bangla uses its own font; the main interface font has no Bengali letters. */
+html[lang="bn"] body {
+  font-family: var(--font-bn), system-ui, sans-serif;
+  line-height: 1.65;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

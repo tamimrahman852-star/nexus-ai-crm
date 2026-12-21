@@ -11,7 +11,9 @@ import {
 
 import { buttonVariants } from "@/components/ui/button";
 import { InteractivePreview } from "@/components/landing/interactive-preview";
+import { LanguageToggle } from "@/components/i18n/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 interface Feature {
@@ -68,7 +70,8 @@ const STEPS = [
   },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const { t } = await getT();
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
@@ -78,20 +81,21 @@ export default function LandingPage() {
             NexusAI CRM
           </Link>
           <nav className="ml-4 hidden items-center gap-5 text-sm text-muted-foreground md:flex" aria-label="Primary">
-            <a href="#features" className="transition-colors hover:text-foreground">Features</a>
-            <a href="#how-it-works" className="transition-colors hover:text-foreground">How it works</a>
+            <a href="#features" className="transition-colors hover:text-foreground">{t("landing.features")}</a>
+            <a href="#how-it-works" className="transition-colors hover:text-foreground">{t("landing.how")}</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <LanguageToggle className="hidden sm:inline-flex" />
             <ThemeToggle />
             <Link href="/login" className={cn(buttonVariants({ size: "sm", variant: "ghost" }), "hidden sm:inline-flex")}>
-              Log in
+              {t("landing.login")}
             </Link>
             <Link href="/signup" className={cn(buttonVariants({ size: "sm", variant: "outline" }), "hidden sm:inline-flex")}>
-              Sign up
+              {t("landing.signup")}
             </Link>
             {/* A plain anchor: /demo sets the guest cookie, so it must not be prefetched. */}
             <a href="/demo" className={cn(buttonVariants({ size: "sm" }), "bg-indigo-600 text-white hover:bg-indigo-500")}>
-              Explore live demo
+              {t("landing.demo")}
             </a>
           </div>
         </div>
@@ -102,20 +106,20 @@ export default function LandingPage() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-20 pt-14 sm:px-6 lg:grid-cols-[1fr_1.15fr] lg:pt-20">
           <div>
             <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Your pipeline, ranked by who is ready to buy
+              {t("landing.heroTitle")}
             </h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">
-              NexusAI CRM scores every lead, explains the score, and drafts the follow-up, so your team spends the day on the deals that can close.
+              {t("landing.heroBody")}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a href="/demo" className={cn(buttonVariants({ size: "lg" }), "bg-indigo-600 px-6 text-white hover:bg-indigo-500")}>
-                Explore live demo
+                {t("landing.demo")}
               </a>
               <a href="#how-it-works" className={buttonVariants({ size: "lg", variant: "outline" })}>
-                See how it works
+                {t("landing.seeHow")}
               </a>
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">No sign-up needed. Or <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">create a free account</Link> to save your own leads.</p>
+            <p className="mt-4 text-sm text-muted-foreground">{t("landing.noSignup")} <Link href="/signup" className="font-medium text-foreground underline underline-offset-4">{t("landing.createFree")}</Link> {t("landing.toSave")}</p>
           </div>
 
           <InteractivePreview />

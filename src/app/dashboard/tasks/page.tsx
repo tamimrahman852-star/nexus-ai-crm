@@ -6,6 +6,7 @@ import { Check, Plus, Trash2, Zap } from "lucide-react";
 
 import { useCrm } from "@/components/crm/crm-provider";
 import { DataGate } from "@/components/crm/data-gate";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,11 +24,12 @@ const PRIORITY_STYLE: Record<LeadPriority, string> = {
 };
 
 export default function TasksPage() {
+  const { t } = useI18n();
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Tasks</h1>
-        <p className="text-sm text-muted-foreground">Follow-ups and reminders, including the ones your automation rules create.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("tasks.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("tasks.subtitle")}</p>
       </div>
       <DataGate>
         <TasksContent />
@@ -37,6 +39,7 @@ export default function TasksPage() {
 }
 
 function TasksContent() {
+  const { t } = useI18n();
   const { tasks, leads, now, mode, canWrite, createTask, toggleTask, deleteTask } = useCrm();
 
   const [title, setTitle] = useState("");
@@ -159,10 +162,10 @@ function TasksContent() {
     );
   }
 
-  function renderGroup(label: string, items: Task[], tone?: "overdue") {
+  function renderGroup(id: string, label: string, items: Task[], tone?: "overdue") {
     if (items.length === 0) return null;
     return (
-      <section aria-label={label}>
+      <section aria-label={id}>
         <h2 className={cn("mb-1 text-sm font-semibold", tone === "overdue" && "text-red-600 dark:text-red-400")}>
           {label} <span className="font-normal text-muted-foreground">({items.length})</span>
         </h2>
@@ -181,7 +184,7 @@ function TasksContent() {
       {canWrite && (
       <Card>
         <CardHeader>
-          <CardTitle>New task</CardTitle>
+          <CardTitle>{t("tasks.new")}</CardTitle>
           <CardDescription>Link it to a lead so it shows up next to that deal.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -248,15 +251,15 @@ function TasksContent() {
             No open tasks. Add one above, or let an automation rule create follow-ups for you.
           </p>
         )}
-        {renderGroup("Overdue", groups.overdue, "overdue")}
-        {renderGroup("Today", groups.today)}
-        {renderGroup("Upcoming", groups.upcoming)}
-        {renderGroup("No due date", groups.undated)}
+        {renderGroup("Overdue", t("tasks.overdue"), groups.overdue, "overdue")}
+        {renderGroup("Today", t("tasks.today"), groups.today)}
+        {renderGroup("Upcoming", t("tasks.upcoming"), groups.upcoming)}
+        {renderGroup("No due date", t("tasks.noDue"), groups.undated)}
 
         {groups.done.length > 0 && (
           <section aria-label="Completed">
             <button type="button" onClick={() => setShowDone((value) => !value)} aria-expanded={showDone} className="text-sm font-semibold hover:underline">
-              Completed <span className="font-normal text-muted-foreground">({groups.done.length})</span>
+              {t("tasks.completed")} <span className="font-normal text-muted-foreground">({groups.done.length})</span>
             </button>
             {showDone && <ul className="mt-1 divide-y">{groups.done.map((task) => renderRow(task))}</ul>}
           </section>

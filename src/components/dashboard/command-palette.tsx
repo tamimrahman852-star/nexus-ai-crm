@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { Bot, CheckSquare, Columns3, CornerDownLeft, FileText, LayoutDashboard, Moon, Play, Plug, Plus, Search, Sparkles, UserRound, Users, Workflow } from "lucide-react";
 import { toast } from "sonner";
 
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/demo-data";
@@ -53,6 +54,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
 function PaletteBody({ close }: { close: () => void }) {
   const router = useRouter();
+  const { t } = useI18n();
   const { setTheme, resolvedTheme } = useTheme();
   const { leads, canWrite, runAutomationsNow } = useCrm();
   const [query, setQuery] = useState("");
@@ -73,18 +75,18 @@ function PaletteBody({ close }: { close: () => void }) {
     const looksLikeQuestion = q.split(/\s+/).filter(Boolean).length >= 3 || q.endsWith("?");
     const ask: Command | null =
       q.length > 1
-        ? { id: "ask", group: "Actions", label: `Ask the assistant: ${q}`, hint: "AI", keywords: "", icon: <Sparkles className="size-4" aria-hidden />, run: go(`/dashboard/assistant?q=${encodeURIComponent(q)}`) }
+        ? { id: "ask", group: "Actions", label: t("palette.ask", { q }), hint: "AI", keywords: "", icon: <Sparkles className="size-4" aria-hidden />, run: go(`/dashboard/assistant?q=${encodeURIComponent(q)}`) }
         : null;
     if (ask && looksLikeQuestion) actions.push(ask);
 
     if (canWrite) {
       actions.push(
-        { id: "new-lead", group: "Actions", label: "New lead", keywords: "add create lead company", icon: <Plus className="size-4" aria-hidden />, run: go("/dashboard/pipeline?new=1") },
-        { id: "new-task", group: "Actions", label: "New task", keywords: "add create task todo reminder", icon: <CheckSquare className="size-4" aria-hidden />, run: go("/dashboard/tasks") },
+        { id: "new-lead", group: "Actions", label: t("palette.newLead"), keywords: "add create lead company", icon: <Plus className="size-4" aria-hidden />, run: go("/dashboard/pipeline?new=1") },
+        { id: "new-task", group: "Actions", label: t("palette.newTask"), keywords: "add create task todo reminder", icon: <CheckSquare className="size-4" aria-hidden />, run: go("/dashboard/tasks") },
         {
           id: "run-rules",
           group: "Actions",
-          label: "Run all automation rules",
+          label: t("palette.runRules"),
           keywords: "automations workflows execute",
           icon: <Play className="size-4" aria-hidden />,
           run: () => {
@@ -99,7 +101,7 @@ function PaletteBody({ close }: { close: () => void }) {
     actions.push({
       id: "theme",
       group: "Actions",
-      label: resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode",
+      label: resolvedTheme === "dark" ? t("palette.light") : t("palette.dark"),
       keywords: "theme dark light appearance",
       icon: <Moon className="size-4" aria-hidden />,
       run: () => {
@@ -109,13 +111,13 @@ function PaletteBody({ close }: { close: () => void }) {
     });
 
     const pages: Command[] = [
-      { id: "p-overview", group: "Go to", label: "Overview", keywords: "dashboard home kpi", icon: <LayoutDashboard className="size-4" aria-hidden />, run: go("/dashboard") },
-      { id: "p-assistant", group: "Go to", label: "Assistant", keywords: "ai ask chat", icon: <Bot className="size-4" aria-hidden />, run: go("/dashboard/assistant") },
-      { id: "p-pipeline", group: "Go to", label: "Pipeline", keywords: "leads deals board kanban table", icon: <Columns3 className="size-4" aria-hidden />, run: go("/dashboard/pipeline") },
-      { id: "p-tasks", group: "Go to", label: "Tasks", keywords: "todo follow ups reminders", icon: <CheckSquare className="size-4" aria-hidden />, run: go("/dashboard/tasks") },
-      { id: "p-team", group: "Go to", label: "Team", keywords: "members invite roles audit", icon: <Users className="size-4" aria-hidden />, run: go("/dashboard/team") },
-      { id: "p-integrations", group: "Go to", label: "Integrations", keywords: "email forms capture webhook resend", icon: <Plug className="size-4" aria-hidden />, run: go("/dashboard/integrations") },
-      { id: "p-automations", group: "Go to", label: "Automations", keywords: "rules workflows", icon: <Workflow className="size-4" aria-hidden />, run: go("/dashboard/automations") },
+      { id: "p-overview", group: "Go to", label: t("nav.overview"), keywords: "dashboard home kpi", icon: <LayoutDashboard className="size-4" aria-hidden />, run: go("/dashboard") },
+      { id: "p-assistant", group: "Go to", label: t("nav.assistant"), keywords: "ai ask chat", icon: <Bot className="size-4" aria-hidden />, run: go("/dashboard/assistant") },
+      { id: "p-pipeline", group: "Go to", label: t("nav.pipeline"), keywords: "leads deals board kanban table", icon: <Columns3 className="size-4" aria-hidden />, run: go("/dashboard/pipeline") },
+      { id: "p-tasks", group: "Go to", label: t("nav.tasks"), keywords: "todo follow ups reminders", icon: <CheckSquare className="size-4" aria-hidden />, run: go("/dashboard/tasks") },
+      { id: "p-team", group: "Go to", label: t("nav.team"), keywords: "members invite roles audit", icon: <Users className="size-4" aria-hidden />, run: go("/dashboard/team") },
+      { id: "p-integrations", group: "Go to", label: t("nav.integrations"), keywords: "email forms capture webhook resend", icon: <Plug className="size-4" aria-hidden />, run: go("/dashboard/integrations") },
+      { id: "p-automations", group: "Go to", label: t("nav.automations"), keywords: "rules workflows", icon: <Workflow className="size-4" aria-hidden />, run: go("/dashboard/automations") },
     ];
 
     const leadMatches: Command[] = (q
@@ -139,7 +141,7 @@ function PaletteBody({ close }: { close: () => void }) {
     return [...filtered(actions), ...leadMatches, ...filtered(pages), ...(ask && !looksLikeQuestion ? [ask] : [])];
     // `go` only closes over stable values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, leads, canWrite, resolvedTheme]);
+  }, [query, leads, canWrite, resolvedTheme, t]);
 
   const clamped = Math.min(active, Math.max(0, commands.length - 1));
 
@@ -184,20 +186,20 @@ function PaletteBody({ close }: { close: () => void }) {
             setActive(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search leads, jump to a page, or ask a question"
+          placeholder={t("palette.placeholder")}
           className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground sm:block">Esc</kbd>
       </div>
 
       <ul id="palette-list" ref={listRef} role="listbox" aria-label="Results" className="max-h-80 overflow-y-auto p-1.5">
-        {commands.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted-foreground">Nothing matches. Press Enter on &quot;Ask the assistant&quot; to ask it instead.</li>}
+        {commands.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted-foreground">{t("palette.empty")}</li>}
         {commands.map((command, index) => {
           const header = command.group !== lastGroup ? command.group : null;
           lastGroup = command.group;
           return (
             <li key={command.id} role="presentation">
-              {header && <p className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">{header}</p>}
+              {header && <p className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">{header === "Actions" ? t("palette.actions") : header === "Go to" ? t("palette.goTo") : t("palette.leads")}</p>}
               <div
                 id={`palette-option-${command.id}`}
                 role="option"
@@ -219,7 +221,7 @@ function PaletteBody({ close }: { close: () => void }) {
 
       <p className="flex items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground">
         <FileText className="size-3.5" aria-hidden />
-        Up and down to move, Enter to choose
+        {t("palette.hint")}
       </p>
     </div>
   );

@@ -39,7 +39,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CommandPalette } from "@/components/dashboard/command-palette";
+import { LanguageToggle } from "@/components/i18n/language-toggle";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { useInstallPrompt } from "@/components/pwa/use-install";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { useCrm } from "@/components/crm/crm-provider";
 import { timeAgo } from "@/lib/demo-data";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -50,7 +53,7 @@ import { cn } from "@/lib/utils";
 
 interface NavItem {
   href: string;
-  label: string;
+  labelKey: MessageKey;
   icon: LucideIcon;
   exact?: boolean;
 }
@@ -58,13 +61,13 @@ interface NavItem {
 const MOBILE_NAV_HREFS = ["/dashboard", "/dashboard/pipeline", "/dashboard/tasks", "/dashboard/assistant"];
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/assistant", label: "Assistant", icon: Bot },
-  { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
-  { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
-  { href: "/dashboard/team", label: "Team", icon: Users },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
-  { href: "/dashboard/automations", label: "Automations", icon: Workflow },
+  { href: "/dashboard", labelKey: "nav.overview", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/assistant", labelKey: "nav.assistant", icon: Bot },
+  { href: "/dashboard/pipeline", labelKey: "nav.pipeline", icon: Columns3 },
+  { href: "/dashboard/tasks", labelKey: "nav.tasks", icon: CheckSquare },
+  { href: "/dashboard/team", labelKey: "nav.team", icon: Users },
+  { href: "/dashboard/integrations", labelKey: "nav.integrations", icon: Plug },
+  { href: "/dashboard/automations", labelKey: "nav.automations", icon: Workflow },
 ];
 
 const MOBILE_NAV = MOBILE_NAV_HREFS.map((href) => NAV_ITEMS.find((item) => item.href === href)).filter((item): item is NavItem => item !== undefined);
@@ -104,6 +107,7 @@ interface SidebarContentProps {
 }
 
 function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, onWorkspaceChange, onNavigate }: SidebarContentProps) {
+  const { t } = useI18n();
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-14 items-center border-b px-3", collapsed ? "justify-center" : "gap-2")}>
@@ -166,7 +170,7 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, on
               key={item.href}
               href={item.href}
               onClick={onNavigate}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? t(item.labelKey) : undefined}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "relative flex items-center rounded-md px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500",
@@ -177,8 +181,8 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, on
               )}
             >
               <item.icon className="size-4 shrink-0" aria-hidden />
-              {!collapsed && <span>{item.label}</span>}
-              {collapsed && <span className="sr-only">{item.label}</span>}
+              {!collapsed && <span>{t(item.labelKey)}</span>}
+              {collapsed && <span className="sr-only">{t(item.labelKey)}</span>}
               {(badges[item.href] ?? 0) > 0 &&
                 (collapsed ? (
                   <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-red-500" aria-hidden />
@@ -197,14 +201,14 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, on
         <Link
           href="/"
           onClick={onNavigate}
-          title={collapsed ? "Back to landing page" : undefined}
+          title={collapsed ? t("nav.backHome") : undefined}
           className={cn(
             "flex items-center rounded-md px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
             collapsed ? "justify-center" : "gap-3",
           )}
         >
           <ArrowLeft className="size-4 shrink-0" aria-hidden />
-          {!collapsed ? <span>Back to landing page</span> : <span className="sr-only">Back to landing page</span>}
+          {!collapsed ? <span>{t("nav.backHome")}</span> : <span className="sr-only">{t("nav.backHome")}</span>}
         </Link>
       </div>
     </div>
@@ -222,6 +226,7 @@ interface DashboardShellProps {
 }
 
 export function DashboardShell({ children, mode, userName, userEmail, workspaces: workspaceSummaries, workspaceId }: DashboardShellProps) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -258,7 +263,8 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
       .join("") || "G";
   const [query, setQuery] = useState("");
 
-  const currentTitle = NAV_ITEMS.find((item) => isActive(pathname, item))?.label ?? "Dashboard";
+  const currentNav = NAV_ITEMS.find((item) => isActive(pathname, item));
+  const currentTitle = currentNav ? t(currentNav.labelKey) : "Dashboard";
 
   // Cmd/Ctrl+K opens the command palette; "/" focuses the search field.
   useEffect(() => {
@@ -367,8 +373,8 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
               ref={searchRef}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search leads and companies"
-              aria-label="Search leads and companies"
+              placeholder={t("shell.search")}
+              aria-label={t("shell.search")}
               className="h-9 pl-9 pr-10"
             />
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border bg-muted px-1.5 text-[11px] text-muted-foreground sm:block">
@@ -381,6 +387,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
               <Search className="size-4" aria-hidden />
               <kbd className="rounded border bg-muted px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
             </Button>
+            <LanguageToggle className="hidden sm:inline-flex" />
             <NotificationBell />
             <ThemeToggle />
             <DropdownMenu>
@@ -399,7 +406,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
                 <DropdownMenuLabel>
                   <span className="block truncate text-sm font-medium">{userName}</span>
                   <span className="block truncate text-xs font-normal text-muted-foreground">
-                    {mode === "guest" ? "Guest demo, nothing is saved" : userEmail}
+                    {mode === "guest" ? t("shell.guestSubtitle") : userEmail}
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -407,19 +414,19 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
                   <DropdownMenuItem asChild>
                     <Link href="/signup">
                       <UserPlus className="size-4" />
-                      Create a free account
+                      {t("shell.createAccount")}
                     </Link>
                   </DropdownMenuItem>
                 )}
                 {canInstall && (
                   <DropdownMenuItem onSelect={() => void install()}>
                     <Download className="size-4" />
-                    Install the app
+                    {t("shell.install")}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onSelect={() => void handleSignOut()}>
                   <LogOut className="size-4" />
-                  {mode === "guest" ? "Exit demo" : "Sign out"}
+                  {mode === "guest" ? t("shell.exitDemo") : t("shell.signOut")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -429,9 +436,9 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
         {mode === "guest" && (
           <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-2 border-b bg-indigo-500/10 px-3 py-1.5 text-xs text-indigo-800 dark:text-indigo-200">
             <Sparkles className="size-3.5 shrink-0" aria-hidden />
-            <span>You are in guest demo mode. Changes reset when you refresh.</span>
+            <span>{t("shell.guestBanner")}</span>
             <Link href="/signup" className="font-medium underline underline-offset-2">
-              Create a free account to save your own leads
+              {t("shell.guestCta")}
             </Link>
           </div>
         )}
@@ -446,14 +453,14 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
             return (
               <Link key={item.href} href={item.href} aria-current={activeItem ? "page" : undefined} className={cn("relative flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium outline-none focus-visible:bg-muted", activeItem ? "text-indigo-600 dark:text-indigo-400" : "text-muted-foreground")}>
                 <item.icon className="size-5" aria-hidden />
-                {item.label}
+                {t(item.labelKey)}
                 {badge > 0 && <span className="absolute right-1/4 top-1 size-2 rounded-full bg-red-500" aria-hidden />}
               </Link>
             );
           })}
           <button type="button" onClick={() => setMobileOpen(true)} className="flex flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium text-muted-foreground outline-none focus-visible:bg-muted">
             <Menu className="size-5" aria-hidden />
-            More
+            {t("nav.more")}
           </button>
         </nav>
         <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
@@ -464,6 +471,7 @@ export function DashboardShell({ children, mode, userName, userEmail, workspaces
 
 function NotificationBell() {
   const router = useRouter();
+  const { t } = useI18n();
   const { notifications, leads, now, markNotificationRead, markAllNotificationsRead } = useCrm();
   const unread = notifications.filter((item) => !item.isRead).length;
   const latest = notifications.slice(0, 8);
@@ -477,7 +485,7 @@ function NotificationBell() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={unread > 0 ? `${t("notif.title")}, ${unread}` : t("notif.title")}>
           <Bell className="size-4" />
           {unread > 0 && (
             <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-4 text-white">
@@ -488,17 +496,17 @@ function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <div className="flex items-center justify-between px-2 py-1.5">
-          <span className="text-sm font-medium">Notifications</span>
+          <span className="text-sm font-medium">{t("notif.title")}</span>
           {unread > 0 && (
             <button type="button" onClick={() => void markAllNotificationsRead().catch(() => undefined)} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-              Mark all read
+              {t("notif.markAll")}
             </button>
           )}
         </div>
         <DropdownMenuSeparator />
         {latest.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-            No notifications yet. Rules that notify you will show up here.
+            {t("notif.empty")}
           </p>
         ) : (
           latest.map((item) => (

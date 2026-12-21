@@ -1,13 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Sans } from "next/font/google";
+import { Instrument_Sans, Noto_Sans_Bengali } from "next/font/google";
 import "./globals.css";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { getLocale } from "@/lib/i18n/server";
 
 const sans = Instrument_Sans({
   subsets: ["latin"],
   display: "swap",
+});
+
+// Bangla needs its own font: the main interface font has no Bengali letters.
+const bengali = Noto_Sans_Bengali({
+  subsets: ["bengali", "latin"],
+  display: "swap",
+  variable: "--font-bn",
 });
 
 export const metadata: Metadata = {
@@ -33,14 +42,17 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body className={`${sans.className} min-h-dvh bg-background text-foreground antialiased`}>
+    <html lang={locale} suppressHydrationWarning>
+      <body className={`${sans.className} ${bengali.variable} min-h-dvh bg-background text-foreground antialiased`}>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          {children}
-          <RegisterServiceWorker />
-          <Toaster position="bottom-right" />
+          <I18nProvider locale={locale}>
+            {children}
+            <RegisterServiceWorker />
+            <Toaster position="bottom-right" />
+          </I18nProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataGate, EmptyWorkspace } from "@/components/crm/data-gate";
 import { OnboardingCard } from "@/components/crm/onboarding-card";
+import { useI18n } from "@/components/i18n/i18n-provider";
 import { useCrm } from "@/components/crm/crm-provider";
 import { buildRevenueSeries } from "@/lib/analytics";
 import { LEAD_SOURCES } from "@/types/crm";
@@ -97,11 +98,12 @@ function ChartTooltip({ active, label, payload, currency = false }: ChartTooltip
 }
 
 export default function DashboardOverviewPage() {
+  const { t } = useI18n();
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Executive overview</h1>
-        <p className="text-sm text-muted-foreground">Pipeline health, revenue outlook, and what the AI noticed today.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("overview.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("overview.subtitle")}</p>
       </div>
       <DataGate>
         <OverviewContent />
@@ -111,6 +113,7 @@ export default function DashboardOverviewPage() {
 }
 
 function OverviewContent() {
+  const { t } = useI18n();
   const router = useRouter();
   const { leads, activities, tasks, now, mode, winModel, winChance } = useCrm();
   const openTasks = tasks
@@ -149,30 +152,30 @@ function OverviewContent() {
       <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           href="/dashboard/pipeline?view=table"
-          label="Total pipeline value"
+          label={t("kpi.pipeline")}
           value={formatCurrency(kpis.totalPipelineValue, true)}
-          hint={`Across ${kpis.activeLeads} open deals`}
+          hint={t("kpi.pipelineHint", { n: kpis.activeLeads })}
           icon={Wallet}
         />
         <KpiCard
           href="/dashboard/pipeline?stage=Won&view=table"
-          label="Win rate"
+          label={t("kpi.winRate")}
           value={`${kpis.winRate}%`}
-          hint={kpis.wonCount + kpis.lostCount === 0 ? "No closed deals yet" : `${kpis.wonCount} won, ${kpis.lostCount} lost`}
+          hint={kpis.wonCount + kpis.lostCount === 0 ? t("kpi.noClosed") : t("kpi.wonLost", { won: kpis.wonCount, lost: kpis.lostCount })}
           icon={Trophy}
         />
         <KpiCard
           href="/dashboard/pipeline?view=table"
-          label="Active leads"
+          label={t("kpi.active")}
           value={String(kpis.activeLeads)}
-          hint="Not yet closed won"
+          hint={t("kpi.activeHint")}
           icon={Users}
         />
         <KpiCard
           href="/dashboard/pipeline?minScore=80&view=table"
-          label="High-intent AI leads"
+          label={t("kpi.highIntent")}
           value={String(kpis.highIntentLeads)}
-          hint="Open deals with an AI score of 80 or higher"
+          hint={t("kpi.highIntentHint")}
           icon={Sparkles}
         />
       </section>
@@ -180,7 +183,7 @@ function OverviewContent() {
       <section className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader>
-            <CardTitle>Revenue forecast</CardTitle>
+            <CardTitle>{t("overview.forecast")}</CardTitle>
             <CardDescription>{mode === "guest" ? "Actual revenue against the forecast, with the next three months projected." : winModel ? `Won deals by month, plus the open pipeline weighted by a win chance learned from your ${winModel.trainedOn} closed deals.` : "Won deals by month, plus the open pipeline weighted by AI score over the next three months."}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -225,8 +228,8 @@ function OverviewContent() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Lead sources</CardTitle>
-            <CardDescription>Where leads come from, and how many of them closed.</CardDescription>
+            <CardTitle>{t("overview.sources")}</CardTitle>
+            <CardDescription>{t("overview.sourcesHint")}</CardDescription>
           </CardHeader>
           <CardContent>
             <p className="mb-2 flex flex-wrap gap-1.5 text-xs" aria-label="Open the leads from a source">
@@ -269,7 +272,7 @@ function OverviewContent() {
       <section className="grid gap-4 lg:grid-cols-5">
       <Card className="lg:col-span-3">
         <CardHeader>
-          <CardTitle>Recent AI activities</CardTitle>
+          <CardTitle>{t("overview.recentAi")}</CardTitle>
           <CardDescription>Insights and automation runs from the last few days. Select one to open the lead in the pipeline.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -313,7 +316,7 @@ function OverviewContent() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Open tasks</CardTitle>
+            <CardTitle>{t("overview.openTasks")}</CardTitle>
             <CardDescription>The next things to do, soonest first.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -333,7 +336,7 @@ function OverviewContent() {
               </ul>
             )}
             <Link href="/dashboard/tasks" className="mt-3 inline-block text-sm font-medium text-indigo-600 underline-offset-4 hover:underline dark:text-indigo-400">
-              View all tasks
+              {t("overview.viewTasks")}
             </Link>
           </CardContent>
         </Card>
