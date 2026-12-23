@@ -1,0 +1,13 @@
+{
+  "name": "nexus-ai-crm-e2e",
+  "private": true,
+  "description": "Real-browser tests for NexusAI CRM. They drive the running app in headless Chromium.",
+  "type": "module",
+  "scripts": {
+    "test": "node core.mjs && node features.mjs && node devices.mjs"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "^150.0.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}
