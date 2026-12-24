@@ -68,6 +68,8 @@ export async function getSession(): Promise<AppSession | null> {
             role: active.role,
           };
         }
+        // A signed-in account never falls back to the guest demo and its sample data.
+        return null;
       }
     } catch {
       // Treat an unreachable auth service as signed out.
