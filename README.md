@@ -293,6 +293,25 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 - Realtime delivery needs a live Supabase project and could not be exercised in automated tests here; the one-minute refresh is the fallback.
 - The AI score for leads you create is a transparent heuristic (stage, signals, deal size, priority, source). The drawer can still request a deeper read from the AI engine.
 
+## Environment variables kivabe diben (Netlify)
+
+1. Netlify → apnar site → **Site configuration → Environment variables → Add a variable**.
+2. Nicher variable gulo add korun, tarpor **Deploys → Trigger deploy**.
+
+| Variable | Kothay paben | Kon kaje |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API | Login, database (dorkar) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → API Keys | Login, database (dorkar) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API Keys (secret) | Lead form, email tracking, webhook |
+| `NEXT_PUBLIC_SITE_URL` | Apnar site address | Email link; domain kinle eta bodlaben |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Apnar email | Privacy/Terms page |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` | resend.com | Email |
+| `AI_PROVIDER`, `GEMINI_API_KEY` ba `OPENAI_API_KEY` | Google AI Studio / OpenAI | AI |
+
+Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
+
+Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.
+
 ## License
 
 MIT

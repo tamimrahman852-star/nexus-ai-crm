@@ -178,6 +178,10 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>NexusAI CRM is a portfolio project built with Next.js, Supabase, and Tailwind CSS.</p>
           <p>Demo data is fictional.</p>
+          <p className="flex gap-4">
+            <Link href="/privacy" className="hover:underline">Privacy</Link>
+            <Link href="/terms" className="hover:underline">Terms</Link>
+          </p>
         </div>
       </footer>
     </div>
