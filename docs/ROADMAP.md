@@ -1,0 +1,28 @@
+# NexusAI roadmap (master prompt checklist)
+
+Resume rule: on "next"/"continue", take the first unchecked item. Tick only what is built and pushed.
+"(untested live)" means not yet tried against a real store. The `phase-5` branch holds unmerged earlier work; ask the owner before merging.
+
+- [x] Login/signup fixes, commerce tables, privacy and terms, env guide
+- [x] WooCommerce connect + manual sync: products, customers, orders, reviews (untested live)
+- [x] Business page: revenue, orders, top products, lists (untested live)
+- [ ] AI review moderation: classification, confidence/risk, policies, admin queue, audit log
+- [ ] AI provider settings, usage and cost logging
+- [ ] WooCommerce webhooks, scheduled sync, variations, categories, coupons, refunds, inventory, shipping, taxes, sync logs
+- [ ] AI customer replies with approval levels
+- [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
+- [ ] Support tickets, SLA, notifications and preferences
+- [ ] Order management and inventory (alerts, forecasting, suppliers, warehouses)
+- [ ] Customer 360 and customer intelligence
+- [ ] Product intelligence pages
+- [ ] Analytics: filters, comparisons, CSV/Excel/PDF export, scheduled reports, AI performance
+- [ ] Business copilot on commerce data
+- [ ] Visual workflow builder
+- [ ] Integration hub: Shopify, custom REST API, tracking SDK/script, mobile SDK, CSV import, OAuth, WooCommerce plugin
+- [ ] API platform: keys, scopes, docs, rate limits
+- [ ] Outbound webhooks
+- [ ] Plans, usage quotas, billing (needs a payment provider)
+- [ ] Invoices, quotations, payments, expenses
+- [ ] Roles and permissions, grouped navigation, UI polish
+- [ ] Super admin panel
+- [ ] Security hardening, background queues, monitoring, end-to-end tests

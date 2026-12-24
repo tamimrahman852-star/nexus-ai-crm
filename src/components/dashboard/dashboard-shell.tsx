@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   Search,
   Sparkles,
+  Store,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -58,6 +59,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
   { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/dashboard/team", label: "Team", icon: Users },
+  { href: "/dashboard/business", label: "Business", icon: Store },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
