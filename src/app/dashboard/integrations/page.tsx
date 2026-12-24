@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Check, CircleAlert, Copy, Loader2, Plus, Send, Trash2 } from "lucide-react";
 
+import { StoresCard } from "@/components/commerce/stores-card";
 import { useCrm } from "@/components/crm/crm-provider";
 import { DataGate } from "@/components/crm/data-gate";
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +57,7 @@ function StatusRow({ ok, label, detail }: { ok: boolean; label: string; detail: 
 }
 
 function IntegrationsContent() {
-  const { mode, isAdmin, members, loadAdminData, createForm, updateForm, deleteForm } = useCrm();
+  const { mode, workspaceId, isAdmin, members, loadAdminData, createForm, updateForm, deleteForm } = useCrm();
   const isGuest = mode === "guest";
 
   const [status, setStatus] = useState<EmailStatus | null>(null);
@@ -186,6 +187,7 @@ function IntegrationsContent() {
 
   return (
     <div className="space-y-6">
+      {isAdmin && <StoresCard workspaceId={workspaceId} />}
       <Card>
         <CardHeader>
           <CardTitle>Email</CardTitle>

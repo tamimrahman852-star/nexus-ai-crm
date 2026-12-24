@@ -308,6 +308,8 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 | `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` | resend.com | Email |
 | `AI_PROVIDER`, `GEMINI_API_KEY` ba `OPENAI_API_KEY` | Google AI Studio / OpenAI | AI |
 
+| `STORE_ENCRYPTION_KEY` | Nijei banan: 32+ character random lekha (bodlale store abar connect korte hobe) | WooCommerce key encrypt |
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

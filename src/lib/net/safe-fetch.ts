@@ -117,7 +117,7 @@ export function createGuardedLookup(resolver: Resolver = (hostname, options, cal
   };
 }
 
-const guardedAgent = new Agent({ connect: { lookup: createGuardedLookup() as never } });
+export const guardedAgent = new Agent({ connect: { lookup: createGuardedLookup() as never } });
 
 export interface SafeFetchOptions {
   maxBytes?: number;
