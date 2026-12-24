@@ -31,6 +31,7 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
   const searchParams = useSearchParams();
   const next = safeNextPath(searchParams.get("next"));
   const confirmationFailed = searchParams.get("error") === "confirmation";
+  const workspaceFailed = searchParams.get("error") === "workspace";
   const isSignup = mode === "signup";
 
   const [name, setName] = useState("");
@@ -39,7 +40,7 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
-    confirmationFailed ? "That confirmation link is invalid or has expired. Log in, or sign up again to get a new one." : null,
+    confirmationFailed ? "That confirmation link is invalid or has expired. Log in, or sign up again to get a new one." : workspaceFailed ? "You are signed in, but your workspace could not be loaded. Try again in a minute." : null,
   );
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -81,6 +82,11 @@ export function AuthForm({ mode, configured }: AuthFormProps) {
         });
         if (signUpError) {
           setError(friendlyError(signUpError.message));
+          return;
+        }
+        // With email confirmation on, Supabase hides a repeat sign-up: no error, just a user with no identities.
+        if (data.user && data.user.identities?.length === 0) {
+          setError(friendlyError("User already registered"));
           return;
         }
         if (data.session) {

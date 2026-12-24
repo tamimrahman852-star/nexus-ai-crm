@@ -4,10 +4,16 @@ import { CrmProvider } from "@/components/crm/crm-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { getSession } from "@/lib/auth/session";
 import { GUEST_USER_ID } from "@/lib/demo-data";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
-  if (!session) redirect("/login");
+  if (!session) {
+    // A signed-in user with no loadable workspace must not bounce between /login and /dashboard forever.
+    const signedIn = isSupabaseConfigured() && (await (await createClient()).auth.getUser()).data.user !== null;
+    redirect(signedIn ? "/login?error=workspace" : "/login");
+  }
 
   if (session.mode === "guest") {
     return (

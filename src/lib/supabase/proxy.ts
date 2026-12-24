@@ -48,7 +48,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (pathname.startsWith("/dashboard") && !signedIn && !isGuest) {
     return redirectTo("/login", `${pathname}${search}`);
   }
-  if ((pathname === "/login" || pathname === "/signup") && signedIn) {
+  if ((pathname === "/login" || pathname === "/signup") && signedIn && request.nextUrl.searchParams.get("error") !== "workspace") {
     return redirectTo("/dashboard");
   }
 
