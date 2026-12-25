@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getBrowserClient } from "@/lib/supabase/client";
 
-interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; confirm_limit?: number }
+interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; confirm_limit?: number; business_info?: string }
 interface Reply { review_id: string; body: string; status: string; reviews: { content: string } | null }
 interface Note { id: string; title: string; body: string | null; created_at: string }
 
@@ -29,6 +29,7 @@ export default function AutopilotPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState("");
   const [comments, setComments] = useState<{ comment_id: string; message: string; reply: string | null }[]>([]);
 
   const load = useCallback(async () => {
@@ -90,6 +91,9 @@ export default function AutopilotPage() {
           {TOGGLES.map(([key, label]) => (
             <label key={key} className="flex items-center gap-2"><Switch checked={Boolean(settings[key])} onCheckedChange={(v) => void save({ [key]: v })} />{label}</label>
           ))}
+          <label className="block space-y-1">Business information the AI may use in replies (hours, delivery charge, return policy)
+            <textarea key={settings.business_info} defaultValue={settings.business_info ?? ""} maxLength={4000} rows={4} className="w-full rounded-md border bg-background p-2" onBlur={(e) => void save({ business_info: e.target.value })} />
+          </label>
           <label className="flex flex-wrap items-center gap-2">Orders above this total need you
             <Input type="number" min={0} className="w-32" key={settings.confirm_limit} defaultValue={settings.confirm_limit ?? 5000} onBlur={(e) => void save({ confirm_limit: Number(e.target.value) })} />
           </label>
@@ -133,7 +137,7 @@ export default function AutopilotPage() {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Facebook Page</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Facebook, Messenger, Instagram and WhatsApp</CardTitle></CardHeader>
         <CardContent className="space-y-4 text-sm">
           {comments.map((c) => (
             <form key={c.comment_id} className="space-y-2" onSubmit={(e) => {
@@ -155,10 +159,25 @@ export default function AutopilotPage() {
             e.currentTarget.reset();
             void post("/api/automation/social", { action: "connect", ...values }, "Page connected");
           }}>
-            <Input name="pageId" required inputMode="numeric" placeholder="Page ID" />
-            <Input name="token" type="password" required placeholder="Page access token" autoComplete="off" />
-            <Button type="submit" disabled={busy}>Connect Page</Button>
+            <select name="platform" aria-label="Platform" className="rounded-md border bg-background p-2">
+              <option value="facebook">Facebook Page + Messenger</option>
+              <option value="instagram">Instagram business account</option>
+              <option value="whatsapp">WhatsApp Business number</option>
+            </select>
+            <Input name="pageId" required inputMode="numeric" placeholder="Page ID, Instagram ID or phone number ID" />
+            <Input name="token" type="password" required placeholder="Access token" autoComplete="off" />
+            <Button type="submit" disabled={busy}>Connect</Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Your own website or app</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>Your server sends each comment or message as <code className="break-all">POST /api/channels/inbound</code> with JSON <code>{'{"id","message"}'}</code> and gets back what to do. Keep the key on your server.</p>
+          {key ? <p className="break-all">Authorization: <code>Bearer {key}</code></p> : (
+            <Button size="sm" variant="outline" onClick={() => void fetch("/api/automation/social").then((r) => r.json()).then((d) => d.key ? setKey(d.key) : toast.error(d.error))}>Show API key</Button>
+          )}
         </CardContent>
       </Card>
 

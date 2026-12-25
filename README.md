@@ -325,6 +325,18 @@ AI khoroch-er andaj dekhte chaile provider-er price (USD, proti 10 lakh token) d
 2. App → Webhooks → Page: Callback URL `https://<site>/api/webhooks/meta`, oi verify token, `feed` subscribe korun; Page-ke app-er sathe subscribe korun.
 3. Page ID ar Page access token (`pages_manage_engagement`, `pages_read_engagement`) Autopilot page-e din. Onno manush-er page-er jonno Meta App Review lagbe.
 
+**Messenger, Instagram, WhatsApp:** eki webhook URL. Messenger-e `messages`, Instagram-e `comments` ar `messages`, WhatsApp-e `messages` subscribe korun.
+
+**Nijer website/app:**
+
+```
+POST https://<site>/api/channels/inbound
+Authorization: Bearer <Autopilot page-er API key>
+{"id": "comment-123", "message": "Delivery charge koto?"}
+```
+
+Uttor: `{"action": "reply" | "hide" | "approval" | "ignored", "reply": "..."}`.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.
