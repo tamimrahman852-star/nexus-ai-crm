@@ -57,3 +57,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] AI Business Manager: daily to-do list from real data, urgent alerts, Bengali plan (untested live)
 - [x] Open orders with WooCommerce status changes on the Today page (untested live)
 - [ ] Two-account isolation test on the live database; platform super admin across sellers
+- [x] Automated data isolation test (`npm run test:isolation`): database rules and report functions; also runs on GitHub
+- [ ] Isolation tests for server routes; test with two real accounts on the live site

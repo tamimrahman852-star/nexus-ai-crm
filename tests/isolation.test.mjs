@@ -1,0 +1,86 @@
+// Runs every migration in an in-memory Postgres, then checks that one account cannot reach another's data.
+import { PGlite } from "@electric-sql/pglite";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import fs from "node:fs";
+
+const db = new PGlite({ extensions: { pgcrypto } });
+await db.exec(`
+  create role anon; create role authenticated; create role service_role bypassrls;
+  create schema auth; create schema extensions;
+  create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}', raw_app_meta_data jsonb default '{}', created_at timestamptz default now());
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+  create function auth.role() returns text language sql stable as $$ select current_user::text $$;
+  create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('sub', auth.uid(), 'email', (select email from auth.users where id = auth.uid())) $$;
+  create publication supabase_realtime;
+  grant usage on schema public, auth, extensions to anon, authenticated, service_role;
+  -- Supabase grants table access by default, so row level security is what must protect the data.
+  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+`);
+const dir = new URL("../supabase/migrations/", import.meta.url);
+for (const file of fs.readdirSync(dir).sort()) {
+  try { await db.exec(fs.readFileSync(new URL(file, dir), "utf8")); }
+  catch (error) { console.error("Migration failed:", file, error.message); process.exit(1); }
+}
+
+const A = "00000000-0000-0000-0000-00000000000a", B = "00000000-0000-0000-0000-00000000000b";
+await db.exec(`insert into auth.users(id, email) values ('${A}', 'a@test.dev'), ('${B}', 'b@test.dev')`);
+for (const user of [A, B]) {
+  const found = await db.query("select workspace_id from workspace_members where user_id = $1", [user]);
+  if (!found.rows.length) await db.exec(`set test.uid = '${user}'; select public.ensure_personal_workspace();`);
+}
+const ws = async (user) => (await db.query("select workspace_id from workspace_members where user_id = $1", [user])).rows[0].workspace_id;
+const wa = await ws(A), wb = await ws(B);
+const s = "10000000-0000-0000-0000-000000000001";
+await db.exec(`
+  set test.uid = '';
+  insert into stores(id, workspace_id, platform, name) values ('${s}', '${wa}', 'woocommerce', 'A store');
+  insert into products(workspace_id, store_id, source_id, name) values ('${wa}', '${s}', '1', 'A product');
+  insert into store_customers(workspace_id, store_id, source_id, email) values ('${wa}', '${s}', '1', 'secret@a.dev');
+  insert into orders(workspace_id, store_id, source_id, total, status, ordered_at) values ('${wa}', '${s}', '1', 50, 'completed', now());
+  insert into reviews(workspace_id, store_id, source_id, content) values ('${wa}', '${s}', '1', 'private');
+  insert into invoices(workspace_id, kind, number, customer_name) values ('${wa}', 'invoice', '1', 'A customer');
+  insert into expenses(workspace_id, category, amount) values ('${wa}', 'ads', 5);
+`);
+
+const failures = [];
+const tables = (await db.query("select tablename, rowsecurity from pg_tables where schemaname = 'public'")).rows;
+for (const t of tables) if (!t.rowsecurity) failures.push(`row level security is off: ${t.tablename}`);
+
+const columns = (await db.query("select table_name from information_schema.columns where table_schema = 'public' and column_name = 'workspace_id'")).rows;
+await db.exec(`set test.uid = '${B}'; set role authenticated;`);
+let checked = 0;
+for (const { table_name: table } of columns) {
+  const attempt = async (sql) => { try { return (await db.query(sql)).rows.length; } catch { return 0; } };
+  if (await attempt(`select 1 from public.${table} where workspace_id = '${wa}'`)) failures.push(`B can read A's ${table}`);
+  if (await attempt(`update public.${table} set workspace_id = workspace_id where workspace_id = '${wa}' returning 1`)) failures.push(`B can update A's ${table}`);
+  if (await attempt(`delete from public.${table} where workspace_id = '${wa}' returning 1`)) failures.push(`B can delete from A's ${table}`);
+  checked += 1;
+}
+for (const sql of [
+  `select * from sales_between('${wa}', current_date - 1, current_date + 1)`,
+  `select * from customer_insights('${wa}')`,
+  `select * from product_insights('${wa}')`,
+  `select * from inventory_list('${wa}')`,
+  `select * from sales_report('${wa}', current_date - 1, current_date + 1)`,
+  `select * from profit_summary('${wa}', current_date - 1, current_date + 1)`,
+]) if ((await db.query(sql)).rows.length) failures.push(`B gets rows from: ${sql}`);
+for (const sql of [
+  `insert into expenses(workspace_id, category, amount) values ('${wa}', 'x', 1)`,
+  `insert into invoices(workspace_id, kind, number, customer_name) values ('${wa}', 'invoice', '2', 'x')`,
+  `insert into stores(workspace_id, platform, name) values ('${wa}', 'csv', 'x')`,
+  `insert into commerce_rules(workspace_id, name, trigger, action) values ('${wa}', 'x', 'order_created', 'notify')`,
+  `insert into workspace_members(workspace_id, user_id, role) values ('${wa}', '${B}', 'owner')`,
+]) {
+  try { await db.query(sql); failures.push(`B can write into A: ${sql.split("(")[0]}`); } catch { /* refused, as it should be */ }
+}
+await db.exec("reset role");
+
+// The check is only meaningful if the owner does see the data.
+await db.exec(`set test.uid = '${A}'; set role authenticated;`);
+if (!(await db.query(`select 1 from orders where workspace_id = '${wa}'`)).rows.length) failures.push("A cannot read A's own orders");
+await db.exec("reset role");
+
+console.log(`Checked ${checked} workspace tables, ${tables.length} tables in total. Workspaces differ: ${wa !== wb}`);
+if (failures.length) { console.error("FAILED\n" + failures.join("\n")); process.exit(1); }
+console.log("ISOLATION OK");
