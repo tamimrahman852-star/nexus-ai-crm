@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     return saved.error ? fail("The account was not saved.", 500) : NextResponse.json({ ok: true });
   }
 
-  const claim = await db.from("social_comments").update({ status: data.action === "approve" ? "sending" : "rejected" }).eq("comment_id", data.commentId).eq("workspace_id", ws).eq("status", "pending").select("page_id, kind, target, comment_id");
+  const claim = await db.from("social_comments").update({ status: data.action === "approve" ? "sending" : "rejected" }).eq("comment_id", data.commentId).eq("workspace_id", ws).in("status", ["pending", "failed"]).select("page_id, kind, target, comment_id");
   if (!claim.data?.length) return fail("This comment was already handled.", 409);
   if (data.action === "reject") return NextResponse.json({ ok: true });
   try {
