@@ -48,7 +48,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Excel import, invoice emailing, expenses, profit and loss
 - [x] Expenses, profit and loss per currency, CSV export of business lists and expenses (untested live)
 - [x] Custom date range with comparison to the previous period
-- [ ] Excel/PDF reports, scheduled reports, dashboard filters by store, product, country
+- [x] Sales report with date, store and country filters; CSV and print/PDF (untested live)
+- [ ] Scheduled reports, native .xlsx, product and segment filters
 - [x] AI Business Manager: daily to-do list from real data, urgent alerts, Bengali plan (untested live)
 - [x] Open orders with WooCommerce status changes on the Today page (untested live)
 - [ ] Two-account isolation test on the live database; platform super admin across sellers
