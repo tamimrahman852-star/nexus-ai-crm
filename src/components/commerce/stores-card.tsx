@@ -26,7 +26,7 @@ export function StoresCard({ workspaceId }: { workspaceId: string }) {
   const [hook, setHook] = useState<{ id: string; url: string; secret: string } | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = (await getBrowserClient()?.from("stores").select("id, name, status, last_synced_at, last_error").eq("workspace_id", workspaceId).order("created_at")) ?? {};
+    const { data } = (await getBrowserClient()?.from("stores").select("id, name, status, last_synced_at, last_error").eq("workspace_id", workspaceId).eq("platform", "woocommerce").order("created_at")) ?? {};
     setStores(data ?? []);
     const entries = await getBrowserClient()?.from("sync_logs").select("id, ok, message, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(5);
     setLogs(entries?.data ?? []);

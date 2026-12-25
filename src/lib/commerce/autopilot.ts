@@ -98,7 +98,7 @@ export async function runAutopilot(db: Db, ws: string): Promise<boolean> {
 
   let orders = 0;
   if (s.auto_confirm) {
-    const { data: fresh } = await db.from("orders").select("id, source_id, store_id, total, currency")
+    const { data: fresh } = await db.from("orders").select("id, source_id, store_id, total, currency, stores!inner(platform)").eq("stores.platform", "woocommerce")
       .eq("workspace_id", ws).eq("status", "processing").is("confirmed_at", null).gt("ordered_at", s.autopilot_since).limit(BATCH);
     for (const order of fresh ?? []) {
       // Claimed first, so a customer is never messaged twice.

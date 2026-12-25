@@ -18,7 +18,6 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Real-time autopilot from webhooks, 5-minute backstop, Facebook Page comments (untested live)
 - [x] Messenger, Instagram comments/messages, WhatsApp text messages, inbound API for any website or app (untested live)
 - [x] YouTube channel comments via Google sign-in, checked on schedule (untested live)
-- [ ] Telegram
 - [x] Email alerts for approvals, automatic complaint tickets with status and notes (untested live)
 - [ ] Ticket assignment, SLA, customer replies from a ticket
 - [ ] Autopilot follow-ups: email/push notifications, reply language and templates, complaint tickets, AI usage logging for scheduled runs
@@ -38,3 +37,6 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Roles and permissions, grouped navigation, UI polish
 - [ ] Super admin panel
 - [ ] Security hardening, background queues, monitoring, end-to-end tests
+- [x] Shopify connect and sync: products, customers, orders (untested live)
+- [x] Ticket assignment
+- [ ] Shopify webhooks, reviews and write actions

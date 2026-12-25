@@ -339,6 +339,8 @@ Authorization: Bearer <Autopilot page-er API key>
 
 Uttor: `{"action": "reply" | "hide" | "approval" | "ignored", "reply": "..."}`.
 
+**Shopify:** dev.shopify.com-e app banan (store-er eki organization-e), scope `read_products,read_customers,read_orders`, store-e install korun, Client ID ar Secret Integrations page-e din.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

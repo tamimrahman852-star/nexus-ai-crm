@@ -40,7 +40,7 @@ export default function AutopilotPage() {
       db.from("moderation_settings").select("*").eq("workspace_id", workspaceId).maybeSingle(),
       db.from("review_replies").select("review_id, body, status, reviews(content)").eq("workspace_id", workspaceId).in("status", ["pending", "failed"]).limit(20),
       db.from("notifications").select("id, title, body, created_at").eq("workspace_id", workspaceId).eq("owner_id", userId).like("title", "Autopilot%").order("created_at", { ascending: false }).limit(30),
-      db.from("stores").select("id, name").eq("workspace_id", workspaceId).neq("status", "disconnected"),
+      db.from("stores").select("id, name").eq("workspace_id", workspaceId).eq("platform", "woocommerce").neq("status", "disconnected"),
     ]);
     setSettings(s.data ?? {});
     setReplies((r.data ?? []) as unknown as Reply[]);
