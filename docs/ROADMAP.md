@@ -23,7 +23,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Autopilot follow-ups: email/push notifications, reply language and templates, complaint tickets, AI usage logging for scheduled runs
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
 - [ ] Support tickets, SLA, notifications and preferences
-- [ ] Order management and inventory (alerts, forecasting, suppliers, warehouses)
+- [x] Inventory: reorder levels, restock suggestions, suppliers, stock updates, change history (untested live)
+- [ ] Warehouses, purchase orders, variant stock
 - [x] Customer 360 basics: orders, spend, segments, history (untested live)
 - [ ] Customer churn and lifetime value predictions, data export and deletion requests
 - [x] Product intelligence basics: sales, reviews, complaints, stock estimate (untested live)
