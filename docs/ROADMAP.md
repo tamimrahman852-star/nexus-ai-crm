@@ -14,7 +14,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] WooCommerce webhooks (orders, products, customers) and scheduled incremental sync (untested live)
 - [x] WooCommerce categories, coupons, refunds, shipping, tax, stock history, sync log (untested live)
 - [x] WooCommerce product variations and attributes (up to 100 per product; untested live)
-- [ ] AI customer replies with approval levels
+- [x] Autopilot: auto spam hiding, review replies with approval, order confirmations, admin activity feed (untested live)
+- [ ] Autopilot follow-ups: email/push notifications, reply language and templates, complaint tickets, AI usage logging for scheduled runs
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
 - [ ] Support tickets, SLA, notifications and preferences
 - [ ] Order management and inventory (alerts, forecasting, suppliers, warehouses)

@@ -20,3 +20,11 @@ jobs:
             echo "$body"
             case "$body" in *'"more":false'*) break ;; esac
           done
+      - name: Run autopilot
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$SITE_URL" ]; then echo "Secrets not set; skipping."; exit 0; fi
+          for i in $(seq 1 50); do
+            body=$(curl -fsS -m 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/autopilot")
+            echo "$body"
+            case "$body" in *'"more":false'*) break ;; esac
+          done

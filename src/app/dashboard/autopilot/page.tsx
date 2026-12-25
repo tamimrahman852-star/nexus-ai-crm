@@ -1,0 +1,149 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
+import { useCrm } from "@/components/crm/crm-provider";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { getBrowserClient } from "@/lib/supabase/client";
+
+interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; confirm_limit?: number }
+interface Reply { review_id: string; body: string; status: string; reviews: { content: string } | null }
+interface Note { id: string; message: string; needs_action: boolean; created_at: string }
+
+const TOGGLES = [
+  ["autopilot", "Autopilot on (acts on new reviews and orders only)"],
+  ["auto_reply", "Reply to clearly positive reviews"],
+  ["auto_quarantine", "Hide clear spam"],
+  ["sync_to_store", "Apply hiding on the store too"],
+  ["auto_confirm", "Send order confirmations to customers"],
+] as const;
+
+export default function AutopilotPage() {
+  const { mode, workspaceId, isAdmin } = useCrm();
+  const [settings, setSettings] = useState<Settings>({});
+  const [replies, setReplies] = useState<Reply[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const db = getBrowserClient();
+    if (mode !== "user" || !db) return;
+    const [s, r, n, st] = await Promise.all([
+      db.from("moderation_settings").select("*").eq("workspace_id", workspaceId).maybeSingle(),
+      db.from("review_replies").select("review_id, body, status, reviews(content)").eq("workspace_id", workspaceId).in("status", ["pending", "failed"]).limit(20),
+      db.from("notifications").select("id, message, needs_action, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(30),
+      db.from("stores").select("id, name").eq("workspace_id", workspaceId).neq("status", "disconnected"),
+    ]);
+    setSettings(s.data ?? {});
+    setReplies((r.data ?? []) as unknown as Reply[]);
+    setNotes(n.data ?? []);
+    setStores(st.data ?? []);
+  }, [mode, workspaceId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  async function save(change: Settings) {
+    const since = change.autopilot ? { autopilot_since: new Date().toISOString() } : {};
+    const { error } = (await getBrowserClient()?.from("moderation_settings").upsert({ workspace_id: workspaceId, ...change, ...since })) ?? {};
+    if (error) toast.error("The setting was not saved.");
+    await load();
+  }
+
+  async function post(url: string, body: object | null, done: string) {
+    setBusy(true);
+    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) }).catch(() => null);
+    if (response?.ok) toast.success(done);
+    else toast.error((await response?.json().catch(() => null))?.error ?? "Something went wrong.");
+    await load();
+    setBusy(false);
+  }
+
+  function connectWordPress(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    event.currentTarget.reset();
+    void post("/api/automation/reply", { action: "wordpress", ...values }, "Saved");
+  }
+
+  if (mode !== "user" || !isAdmin) return <p className="text-sm text-muted-foreground">Autopilot is for owners and admins of a real account.</p>;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Autopilot</h1>
+        <Button disabled={busy || !settings.autopilot} onClick={() => void post("/api/automation/run", null, "Done")}>Run now</Button>
+      </div>
+
+      <Card>
+        <CardContent className="space-y-3 text-sm">
+          {TOGGLES.map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2"><Switch checked={Boolean(settings[key])} onCheckedChange={(v) => void save({ [key]: v })} />{label}</label>
+          ))}
+          <label className="flex flex-wrap items-center gap-2">Orders above this total need you
+            <Input type="number" min={0} className="w-32" key={settings.confirm_limit} defaultValue={settings.confirm_limit ?? 5000} onBlur={(e) => void save({ confirm_limit: Number(e.target.value) })} />
+          </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Waiting for your approval</CardTitle></CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          {replies.length === 0 && <p className="text-muted-foreground">No replies waiting.</p>}
+          {replies.map((r) => (
+            <form key={r.review_id} className="space-y-2" onSubmit={(e) => {
+              e.preventDefault();
+              const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+              void post("/api/automation/reply", { action, reviewId: r.review_id, body: new FormData(e.currentTarget).get("body") }, "Saved");
+            }}>
+              <p className="break-words text-muted-foreground">{r.reviews?.content}</p>
+              <textarea name="body" defaultValue={r.body} rows={3} aria-label="Reply" className="w-full rounded-md border bg-background p-2" />
+              <div className="flex gap-2">
+                <Button size="sm" type="submit" value="approve" disabled={busy}>Approve and publish</Button>
+                <Button size="sm" type="submit" value="reject" variant="outline" disabled={busy}>Reject</Button>
+              </div>
+            </form>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>What happened</CardTitle></CardHeader>
+        <CardContent>
+          <ul className="divide-y text-sm">
+            {notes.length === 0 && <li className="text-muted-foreground">Nothing yet.</li>}
+            {notes.map((n) => (
+              <li key={n.id} className="py-2">
+                <span className={n.needs_action ? "font-medium text-destructive" : ""}>{n.message}</span>
+                <span className="block text-muted-foreground">{new Date(n.created_at).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+
+      {stores.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>WordPress login for publishing replies</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={connectWordPress} className="grid gap-2">
+              <select name="storeId" aria-label="Store" className="rounded-md border bg-background p-2 text-sm">
+                {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+              <Input name="user" required placeholder="WordPress username" autoComplete="off" />
+              <Input name="password" type="password" required placeholder="Application password" autoComplete="off" />
+              <Button type="submit" disabled={busy}>Save</Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
