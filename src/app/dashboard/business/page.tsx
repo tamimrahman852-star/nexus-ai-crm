@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { CompareCard } from "@/components/commerce/compare-card";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -161,6 +162,8 @@ export default function BusinessPage() {
           )}
         </>
       )}
+
+      <CompareCard workspaceId={workspaceId} />
 
       <Card>
         <CardHeader>

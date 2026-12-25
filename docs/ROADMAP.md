@@ -43,4 +43,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] CSV import for products and customers; invoices and quotations with print/PDF (untested live)
 - [ ] Excel import, invoice emailing, expenses, profit and loss
 - [x] Expenses, profit and loss per currency, CSV export of business lists and expenses (untested live)
-- [ ] Excel/PDF reports, scheduled reports, dashboard filters and period comparison
+- [x] Custom date range with comparison to the previous period
+- [ ] Excel/PDF reports, scheduled reports, dashboard filters by store, product, country
