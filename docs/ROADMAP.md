@@ -13,7 +13,7 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] AI provider and model settings in the UI (set by env today)
 - [x] WooCommerce webhooks (orders, products, customers) and scheduled incremental sync (untested live)
 - [x] WooCommerce categories, coupons, refunds, shipping, tax, stock history, sync log (untested live)
-- [ ] WooCommerce product variations and attributes
+- [x] WooCommerce product variations and attributes (up to 100 per product; untested live)
 - [ ] AI customer replies with approval levels
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
 - [ ] Support tickets, SLA, notifications and preferences

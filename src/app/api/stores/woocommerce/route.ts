@@ -2,15 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth/session";
-import { saveItems } from "@/lib/commerce/save";
+import { pullPage } from "@/lib/commerce/pull";
 import { woo } from "@/lib/commerce/woo-client";
 import { webhookSecret } from "@/lib/commerce/webhook";
-import { decrypt, encrypt, RESOURCES, type Resource } from "@/lib/commerce/woocommerce";
+import { decrypt, encrypt, RESOURCES } from "@/lib/commerce/woocommerce";
 import { assertPublicUrl } from "@/lib/net/safe-fetch";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const PER_PAGE = 50;
-const PATHS: Record<Resource, string> = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews", coupons: "coupons" };
 
 const body = z.union([
   z.object({ action: z.literal("connect"), url: z.string().max(300), key: z.string().startsWith("ck_").max(100), secret: z.string().startsWith("cs_").max(100) }),
@@ -68,8 +66,7 @@ export async function POST(request: Request) {
     const { data: secret } = await db.from("store_secrets").select("encrypted").eq("store_id", store.id).maybeSingle();
     if (!secret) return fail("This store is disconnected. Connect it again.", 409);
     const { resource, page } = input;
-    const { data, pages } = await woo(store.url, `${PATHS[resource]}?per_page=${PER_PAGE}&page=${page}`, decrypt(secret.encrypted, encryptionKey));
-    const count = await saveItems(db, ws, store.id, resource, data);
+    const { count, pages } = await pullPage(db, { id: store.id, workspace_id: ws, url: store.url }, resource, page, decrypt(secret.encrypted, encryptionKey));
     const done = page >= pages;
     if (done && resource === RESOURCES[RESOURCES.length - 1]) {
       await db.from("stores").update({ status: "connected", last_synced_at: new Date().toISOString(), last_error: null }).eq("id", store.id);

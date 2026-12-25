@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { saveItems } from "@/lib/commerce/save";
+import { pullPage } from "@/lib/commerce/pull";
 import { safeEqual } from "@/lib/commerce/webhook";
-import { woo } from "@/lib/commerce/woo-client";
 import { decrypt, RESOURCES } from "@/lib/commerce/woocommerce";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const PATHS = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews", coupons: "coupons" };
 const EVERY_MS = 55 * 60_000;
 
 /** Syncs one page of one due store per call, so it stays within serverless time limits. */
@@ -33,8 +31,7 @@ export async function POST(request: Request) {
     if (!keys) throw new Error("The store keys are missing.");
     // Products and orders only fetch what changed since the last full cycle.
     const since = store.last_synced_at && (resource === "products" || resource === "orders") ? `&dates_are_gmt=true&modified_after=${encodeURIComponent(new Date(store.last_synced_at).toISOString().slice(0, 19))}` : "";
-    const { data, pages } = await woo(store.url, `${PATHS[resource]}?per_page=50&page=${store.cursor_page}${since}`, decrypt(keys.encrypted, key));
-    await saveItems(db, store.workspace_id, store.id, resource, data);
+    const { pages } = await pullPage(db, store, resource, store.cursor_page, decrypt(keys.encrypted, key), since);
     const nextResource = store.cursor_page >= pages ? store.cursor_resource + 1 : store.cursor_resource;
     const finished = nextResource >= RESOURCES.length;
     await db.from("stores").update(finished

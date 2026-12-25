@@ -20,8 +20,9 @@ interface Summary {
 
 const LISTS = {
   Orders: { table: "orders", columns: "id, source_id, status, total, refunded_total, shipping_total, tax_total, payment_method, currency, ordered_at", order: "ordered_at" },
-  Products: { table: "products", columns: "id, name, sku, categories, price, stock_quantity, status", order: "name" },
+  Products: { table: "products", columns: "id, name, sku, categories, attributes, price, stock_quantity, status", order: "name" },
   Customers: { table: "store_customers", columns: "id, full_name, email, phone, country", order: "full_name" },
+  Variations: { table: "product_variants", columns: "id, name, attributes, sku, price, stock_quantity", order: "name" },
   Coupons: { table: "coupons", columns: "id, code, discount_type, amount, usage_count", order: "code" },
 } as const;
 type Tab = keyof typeof LISTS;
