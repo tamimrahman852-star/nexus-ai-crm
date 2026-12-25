@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { runAutopilot, storeAccess } from "@/lib/commerce/autopilot";
 import { saveItems } from "@/lib/commerce/save";
 import { validSignature, webhookSecret } from "@/lib/commerce/webhook";
+import { woo } from "@/lib/commerce/woo-client";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const reply = (status: number) => NextResponse.json({ ok: status === 200 }, { status });
@@ -26,6 +28,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ sto
   const topic = request.headers.get("x-wc-webhook-topic") ?? "";
   const [kind, event] = topic.split(".");
   const resource = kind === "order" ? "orders" : kind === "product" ? "products" : kind === "customer" ? "customers" : null;
+  // "Action" webhook on comment_post: WooCommerce has no review topic, so the new review is fetched by id.
+  if (topic === "action.comment_post") {
+    const id = Number((JSON.parse(raw) as { arg?: unknown }).arg);
+    if (!Number.isInteger(id) || id <= 0) return reply(200);
+    after(async () => {
+      try {
+        const access = await storeAccess(db, store.workspace_id, store.id);
+        const { data } = await woo(access.url, `products/reviews/${id}`, access.auth);
+        await saveItems(db, store.workspace_id, store.id, "reviews", [data]);
+        await runAutopilot(db, store.workspace_id);
+      } catch {
+        // Not a product review, or the store was unreachable; the scheduled sync catches up.
+      }
+    });
+    return reply(200);
+  }
   if (!resource) return reply(200);
 
   const delivery = request.headers.get("x-wc-webhook-delivery-id") ?? crypto.randomUUID();
@@ -50,6 +68,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ sto
       if (!stale) await saveItems(db, store.workspace_id, store.id, resource, [item]);
     }
     await db.from("webhook_events").update({ ok: true }).eq("store_id", store.id).eq("delivery_id", delivery);
+    // Act right away instead of waiting for the schedule.
+    after(() => runAutopilot(db, store.workspace_id));
     return reply(200);
   } catch {
     return reply(500);

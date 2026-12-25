@@ -11,13 +11,13 @@ type Db = NonNullable<ReturnType<typeof createAdminClient>>;
 const BATCH = 4;
 
 /** Tells every owner and admin, through the CRM's own notifications. */
-async function notify(db: Db, ws: string, message: string, needsAction = false) {
+export async function notify(db: Db, ws: string, message: string, needsAction = false) {
   const { data } = await db.from("workspace_members").select("user_id").eq("workspace_id", ws).in("role", ["owner", "admin"]);
   const title = needsAction ? "Autopilot needs you" : "Autopilot";
   if (data?.length) await db.from("notifications").insert(data.map((m) => ({ workspace_id: ws, owner_id: m.user_id, title, body: message })));
 }
 
-async function storeAccess(db: Db, ws: string, storeId: string) {
+export async function storeAccess(db: Db, ws: string, storeId: string) {
   const key = process.env.STORE_ENCRYPTION_KEY ?? "";
   const { data: store } = await db.from("stores").select("url, status").eq("id", storeId).eq("workspace_id", ws).single();
   const { data: secret } = await db.from("store_secrets").select("encrypted, wp_encrypted").eq("store_id", storeId).eq("workspace_id", ws).single();

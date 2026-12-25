@@ -98,7 +98,7 @@ export function StoresCard({ workspaceId }: { workspaceId: string }) {
         ))}
         {hook && (
           <div className="space-y-1 rounded-md border p-3 text-sm">
-            <p>In WooCommerce → Settings → Advanced → Webhooks, add one webhook per topic (order, product and customer: created, updated, deleted):</p>
+            <p>In WooCommerce → Settings → Advanced → Webhooks, add one webhook per topic (order, product and customer: created, updated, deleted). For instant reviews also add one with topic Action and action event comment_post:</p>
             <p className="break-all">Delivery URL: <code>{hook.url}</code></p>
             <p className="break-all">Secret: <code>{hook.secret}</code></p>
           </div>

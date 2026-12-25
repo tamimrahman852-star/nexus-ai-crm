@@ -29,6 +29,7 @@ export default function AutopilotPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [comments, setComments] = useState<{ comment_id: string; message: string; reply: string | null }[]>([]);
 
   const load = useCallback(async () => {
     const db = getBrowserClient();
@@ -43,6 +44,8 @@ export default function AutopilotPage() {
     setReplies((r.data ?? []) as unknown as Reply[]);
     setNotes(n.data ?? []);
     setStores(st.data ?? []);
+    const fb = await db.from("social_comments").select("comment_id, message, reply").eq("workspace_id", workspaceId).eq("status", "pending").limit(20);
+    setComments(fb.data ?? []);
   }, [mode, userId, workspaceId]);
 
   useEffect(() => {
@@ -126,6 +129,36 @@ export default function AutopilotPage() {
               </li>
             ))}
           </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Facebook Page</CardTitle></CardHeader>
+        <CardContent className="space-y-4 text-sm">
+          {comments.map((c) => (
+            <form key={c.comment_id} className="space-y-2" onSubmit={(e) => {
+              e.preventDefault();
+              const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+              void post("/api/automation/social", { action, commentId: c.comment_id, body: new FormData(e.currentTarget).get("body") }, "Saved");
+            }}>
+              <p className="break-words text-muted-foreground">{c.message}</p>
+              <textarea name="body" defaultValue={c.reply ?? ""} rows={3} aria-label="Reply" className="w-full rounded-md border bg-background p-2" />
+              <div className="flex gap-2">
+                <Button size="sm" type="submit" value="approve" disabled={busy}>Approve and reply</Button>
+                <Button size="sm" type="submit" value="reject" variant="outline" disabled={busy}>Reject</Button>
+              </div>
+            </form>
+          ))}
+          <form className="grid gap-2" onSubmit={(e) => {
+            e.preventDefault();
+            const values = Object.fromEntries(new FormData(e.currentTarget));
+            e.currentTarget.reset();
+            void post("/api/automation/social", { action: "connect", ...values }, "Page connected");
+          }}>
+            <Input name="pageId" required inputMode="numeric" placeholder="Page ID" />
+            <Input name="token" type="password" required placeholder="Page access token" autoComplete="off" />
+            <Button type="submit" disabled={busy}>Connect Page</Button>
+          </form>
         </CardContent>
       </Card>
 

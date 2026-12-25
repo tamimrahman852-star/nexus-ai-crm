@@ -319,6 +319,12 @@ Review decision store-e pathate WooCommerce key-er permission **Read/Write** hot
 
 AI khoroch-er andaj dekhte chaile provider-er price (USD, proti 10 lakh token) din: `NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK`, `NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK`.
 
+### Facebook Page comment
+
+1. developers.facebook.com-e app banan. Netlify-te `META_APP_SECRET` (App settings → Basic) ar `META_VERIFY_TOKEN` (nijer banano lekha) din.
+2. App → Webhooks → Page: Callback URL `https://<site>/api/webhooks/meta`, oi verify token, `feed` subscribe korun; Page-ke app-er sathe subscribe korun.
+3. Page ID ar Page access token (`pages_manage_engagement`, `pages_read_engagement`) Autopilot page-e din. Onno manush-er page-er jonno Meta App Review lagbe.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.
