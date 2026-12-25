@@ -31,7 +31,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Product trend alerts, return rates, AI summaries
 - [ ] Analytics: filters, comparisons, CSV/Excel/PDF export, scheduled reports, AI performance
 - [ ] Business copilot on commerce data
-- [ ] Visual workflow builder
+- [x] Store workflows: order, review, stock and message rules with notify or ticket actions (untested live)
+- [ ] Visual builder with branches, delays, more actions
 - [ ] Integration hub: Shopify, custom REST API, tracking SDK/script, mobile SDK, CSV import, OAuth, WooCommerce plugin
 - [x] Read-only API keys, short in-app docs, per-instance rate limit (untested live)
 - [ ] API write scopes, full documentation, shared rate limits, usage history
@@ -40,7 +41,7 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Plans, usage quotas, billing (needs a payment provider)
 - [ ] Invoices, quotations, payments, expenses
 - [ ] Roles and permissions, grouped navigation, UI polish
-- [ ] Super admin panel
+- [ ] Super admin panel (owner asked to skip for now)
 - [ ] Security hardening, background queues, monitoring, end-to-end tests
 - [x] Shopify connect and sync: products, customers, orders (untested live)
 - [x] Ticket assignment
