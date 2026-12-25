@@ -26,11 +26,15 @@ export async function POST() {
   let done = 0;
   for (const review of reviews) {
     try {
+      // Identical text elsewhere in the workspace always goes to a person.
+      const copies = review.content.length > 20 ? await db.from("reviews").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("content", review.content).neq("id", review.id) : null;
+      const duplicate = (copies?.count ?? 0) > 0;
       const result = await completeJson(buildPrompt(review.content, review.rating, review.verified_purchase), verdictSchema);
       if (!result) break;
       const v = result.value;
       const outcome = decide(v, review.rating, settings?.auto_quarantine ?? false, Number(settings?.threshold ?? 0.9));
-      const saved = await db.from("reviews").update({ ai_label: v.label, ai_confidence: v.confidence, ai_risk: v.risk, ai_explanation: v.explanation, ai_evidence: v.evidence, analyzed_at: new Date().toISOString(), needs_review: outcome.needsReview, decision: outcome.decision }).eq("id", review.id).eq("workspace_id", ws);
+      if (duplicate) Object.assign(outcome, { decision: null, needsReview: true });
+      const saved = await db.from("reviews").update({ ai_label: v.label, ai_confidence: v.confidence, ai_risk: v.risk, ai_explanation: duplicate ? `${v.explanation} The same text appears in another review.` : v.explanation, ai_evidence: v.evidence, analyzed_at: new Date().toISOString(), needs_review: outcome.needsReview, decision: outcome.decision }).eq("id", review.id).eq("workspace_id", ws);
       if (saved.error) break;
       await db.from("moderation_log").insert({ workspace_id: ws, review_id: review.id, actor: "ai", action: outcome.decision ?? (outcome.needsReview ? "escalated" : "analyzed"), detail: `${v.label}, confidence ${v.confidence}, ${result.provider}` });
       done += 1;

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { fetch } from "undici";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth/session";
+import { woo } from "@/lib/commerce/woo-client";
 import { decrypt, encrypt, mappers, RESOURCES, type Resource } from "@/lib/commerce/woocommerce";
-import { assertPublicUrl, guardedAgent } from "@/lib/net/safe-fetch";
+import { assertPublicUrl } from "@/lib/net/safe-fetch";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PER_PAGE = 50;
@@ -18,13 +18,6 @@ const body = z.union([
 ]);
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
-
-async function woo(base: string, path: string, auth: string) {
-  const url = assertPublicUrl(`${base}/wp-json/wc/v3/${path}`);
-  const response = await fetch(url, { dispatcher: guardedAgent, redirect: "error", signal: AbortSignal.timeout(20_000), headers: { Authorization: `Basic ${Buffer.from(auth).toString("base64")}` } });
-  if (!response.ok) throw new Error(response.status === 401 || response.status === 403 ? "The store refused these API keys." : `The store answered with status ${response.status}.`);
-  return { data: (await response.json()) as { id: number }[], pages: Number(response.headers.get("x-wp-totalpages") ?? 1) };
-}
 
 export async function POST(request: Request) {
   const session = await getSession();

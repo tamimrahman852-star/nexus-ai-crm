@@ -7,7 +7,7 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] WooCommerce connect + manual sync: products, customers, orders, reviews (untested live)
 - [x] Business page: revenue, orders, top products, lists (untested live)
 - [x] AI review moderation: classification, confidence/risk, auto-quarantine policy, admin queue, audit log (untested with a real AI key)
-- [ ] Moderation follow-ups: write decisions back to WooCommerce, threshold setting in UI, audit log view, duplicate detection, restore/flag/resolve actions
+- [x] Moderation follow-ups: opt-in write-back to WooCommerce, threshold, audit log view, exact-duplicate check, restore/flag/resolve (untested live)
 - [ ] AI provider settings, usage and cost logging
 - [ ] WooCommerce webhooks, scheduled sync, variations, categories, coupons, refunds, inventory, shipping, taxes, sync logs
 - [ ] AI customer replies with approval levels
