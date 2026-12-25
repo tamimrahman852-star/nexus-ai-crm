@@ -10,7 +10,7 @@ import { assertPublicUrl } from "@/lib/net/safe-fetch";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PER_PAGE = 50;
-const PATHS: Record<Resource, string> = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews" };
+const PATHS: Record<Resource, string> = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews", coupons: "coupons" };
 
 const body = z.union([
   z.object({ action: z.literal("connect"), url: z.string().max(300), key: z.string().startsWith("ck_").max(100), secret: z.string().startsWith("cs_").max(100) }),
@@ -71,11 +71,17 @@ export async function POST(request: Request) {
     const { data, pages } = await woo(store.url, `${PATHS[resource]}?per_page=${PER_PAGE}&page=${page}`, decrypt(secret.encrypted, encryptionKey));
     const count = await saveItems(db, ws, store.id, resource, data);
     const done = page >= pages;
-    if (done && resource === "reviews") await db.from("stores").update({ status: "connected", last_synced_at: new Date().toISOString(), last_error: null }).eq("id", store.id);
+    if (done && resource === RESOURCES[RESOURCES.length - 1]) {
+      await db.from("stores").update({ status: "connected", last_synced_at: new Date().toISOString(), last_error: null }).eq("id", store.id);
+      await db.from("sync_logs").insert({ workspace_id: ws, store_id: store.id, ok: true, message: "Manual sync finished" });
+    }
     return NextResponse.json({ count, done });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "The store could not be reached.";
-    if (input.action === "sync") await db.from("stores").update({ status: "error", last_error: message }).eq("id", input.storeId).eq("workspace_id", ws);
+    if (input.action === "sync") {
+      await db.from("stores").update({ status: "error", last_error: message }).eq("id", input.storeId).eq("workspace_id", ws);
+      await db.from("sync_logs").insert({ workspace_id: ws, store_id: input.storeId, ok: false, message });
+    }
     return fail(message, 502);
   }
 }

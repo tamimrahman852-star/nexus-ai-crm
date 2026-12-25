@@ -21,12 +21,15 @@ async function call(payload: object) {
 
 export function StoresCard({ workspaceId }: { workspaceId: string }) {
   const [stores, setStores] = useState<Store[]>([]);
+  const [logs, setLogs] = useState<{ id: string; ok: boolean; message: string; created_at: string }[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [hook, setHook] = useState<{ id: string; url: string; secret: string } | null>(null);
 
   const load = useCallback(async () => {
     const { data } = (await getBrowserClient()?.from("stores").select("id, name, status, last_synced_at, last_error").eq("workspace_id", workspaceId).order("created_at")) ?? {};
     setStores(data ?? []);
+    const entries = await getBrowserClient()?.from("sync_logs").select("id, ok, message, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(5);
+    setLogs(entries?.data ?? []);
   }, [workspaceId]);
 
   useEffect(() => {
@@ -74,7 +77,7 @@ export function StoresCard({ workspaceId }: { workspaceId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>WooCommerce</CardTitle>
-        <CardDescription>Import products, customers, orders and reviews. Create a Read key in WooCommerce → Settings → Advanced → REST API.</CardDescription>
+        <CardDescription>Import products, customers, orders, reviews and coupons. Create a Read key in WooCommerce → Settings → Advanced → REST API.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {stores.map((store) => (
@@ -99,6 +102,13 @@ export function StoresCard({ workspaceId }: { workspaceId: string }) {
             <p className="break-all">Delivery URL: <code>{hook.url}</code></p>
             <p className="break-all">Secret: <code>{hook.secret}</code></p>
           </div>
+        )}
+        {logs.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {logs.map((entry) => (
+              <li key={entry.id} className={entry.ok ? "text-muted-foreground" : "text-destructive"}>{new Date(entry.created_at).toLocaleString()} · {entry.message}</li>
+            ))}
+          </ul>
         )}
         <form onSubmit={connect} className="grid gap-2">
           <Input name="url" type="url" required placeholder="https://yourstore.com" aria-label="Store address" />

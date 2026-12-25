@@ -3,7 +3,7 @@ import "server-only";
 import { mappers, type Resource } from "@/lib/commerce/woocommerce";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-const TABLES: Record<Resource, string> = { products: "products", customers: "store_customers", orders: "orders", reviews: "reviews" };
+const TABLES: Record<Resource, string> = { products: "products", customers: "store_customers", orders: "orders", reviews: "reviews", coupons: "coupons" };
 
 /** Writes a batch of WooCommerce records for one store. Safe to repeat: rows are matched on their source id. */
 export async function saveItems(db: NonNullable<ReturnType<typeof createAdminClient>>, ws: string, storeId: string, resource: Resource, data: unknown[]) {

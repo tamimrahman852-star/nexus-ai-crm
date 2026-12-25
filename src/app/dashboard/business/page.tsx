@@ -19,9 +19,10 @@ interface Summary {
 }
 
 const LISTS = {
-  Orders: { table: "orders", columns: "id, source_id, status, total, currency, ordered_at", order: "ordered_at" },
-  Products: { table: "products", columns: "id, name, sku, price, stock_quantity, status", order: "name" },
+  Orders: { table: "orders", columns: "id, source_id, status, total, refunded_total, shipping_total, tax_total, payment_method, currency, ordered_at", order: "ordered_at" },
+  Products: { table: "products", columns: "id, name, sku, categories, price, stock_quantity, status", order: "name" },
   Customers: { table: "store_customers", columns: "id, full_name, email, phone, country", order: "full_name" },
+  Coupons: { table: "coupons", columns: "id, code, discount_type, amount, usage_count", order: "code" },
 } as const;
 type Tab = keyof typeof LISTS;
 
@@ -76,7 +77,7 @@ export default function BusinessPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Business</h1>
-          <p className="text-sm text-muted-foreground">Synced store data only. Dates are UTC; partial refunds are not yet subtracted.</p>
+          <p className="text-sm text-muted-foreground">Synced store data only. Dates are UTC; revenue is net of refunds.</p>
         </div>
         <div className="flex gap-1">
           {RANGES.map(([label, value]) => (

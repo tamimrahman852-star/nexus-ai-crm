@@ -6,7 +6,7 @@ import { woo } from "@/lib/commerce/woo-client";
 import { decrypt, RESOURCES } from "@/lib/commerce/woocommerce";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const PATHS = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews" };
+const PATHS = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews", coupons: "coupons" };
 const EVERY_MS = 55 * 60_000;
 
 /** Syncs one page of one due store per call, so it stays within serverless time limits. */
@@ -40,7 +40,9 @@ export async function POST(request: Request) {
     await db.from("stores").update(finished
       ? { status: "connected", last_error: null, last_synced_at: started, cycle_started_at: null, cursor_resource: 0, cursor_page: 1 }
       : { cycle_started_at: started, cursor_resource: nextResource, cursor_page: store.cursor_page >= pages ? 1 : store.cursor_page + 1 }).eq("id", store.id);
+    if (finished) await db.from("sync_logs").insert({ workspace_id: store.workspace_id, store_id: store.id, ok: true, message: "Scheduled sync finished" });
   } catch (cause) {
+    await db.from("sync_logs").insert({ workspace_id: store.workspace_id, store_id: store.id, ok: false, message: cause instanceof Error ? cause.message : "Sync failed." });
     // Marked as tried, so one broken store does not block the others.
     await db.from("stores").update({ status: "error", last_error: cause instanceof Error ? cause.message : "Sync failed.", last_attempt_at: new Date().toISOString(), cycle_started_at: null, cursor_resource: 0, cursor_page: 1 }).eq("id", store.id);
   }
