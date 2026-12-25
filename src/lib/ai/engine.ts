@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { emailResultSchema, scoreResultSchema } from "@/lib/ai/schemas";
 import { mockEmail, mockScore } from "@/lib/ai/mock-engine";
 import type { AiAnalyzeRequest, AiAnalyzeResponse, EmailTone } from "@/types/crm";
+import { fetchWithRetry } from "./retry";
 import { recordUsage } from "./usage";
 
 type Provider = "gemini" | "openai" | "mock";
@@ -68,7 +69,7 @@ type Tokens = { input: number; output: number };
 
 async function callGemini(prompt: string, tokens: Tokens): Promise<unknown> {
   const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
-  const response = await fetch(
+  const response = await fetchWithRetry(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
@@ -92,7 +93,7 @@ async function callGemini(prompt: string, tokens: Tokens): Promise<unknown> {
 }
 
 async function callOpenAI(prompt: string, tokens: Tokens): Promise<unknown> {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+  const response = await fetchWithRetry("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENAI_API_KEY ?? ""}` },
     body: JSON.stringify({

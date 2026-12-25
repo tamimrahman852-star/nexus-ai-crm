@@ -317,6 +317,8 @@ Review decision store-e pathate WooCommerce key-er permission **Read/Write** hot
 1. Netlify-te `CRON_SECRET` add korun (random 32+ character).
 2. GitHub → Settings → Secrets and variables → Actions-e duto secret din: `CRON_SECRET` (hubohu eki value) ar `SITE_URL` (jemon `https://nexus-ai-crm.netlify.app`).
 
+AI khoroch-er andaj dekhte chaile provider-er price (USD, proti 10 lakh token) din: `NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK`, `NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK`.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

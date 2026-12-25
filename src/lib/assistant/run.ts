@@ -2,6 +2,7 @@ import { answerOffline } from "@/lib/assistant/mock";
 import { runGemini, runOpenAi, type ChatTurn } from "@/lib/assistant/providers";
 import type { ToolContext } from "@/lib/assistant/tools";
 import { resolveProvider } from "@/lib/ai/engine";
+import { trackedFetch } from "@/lib/ai/usage";
 
 export interface AssistantAnswer {
   text: string;
@@ -35,7 +36,7 @@ export async function askAssistant(history: ChatTurn[], context: ToolContext, fe
 
   if (provider !== "mock") {
     try {
-      const common = { system: systemPrompt(context.now), history: turns, context, fetchImpl };
+      const common = { system: systemPrompt(context.now), history: turns, context, fetchImpl: trackedFetch(provider, provider === "openai" ? (process.env.OPENAI_MODEL ?? "gpt-4o-mini") : (process.env.GEMINI_MODEL ?? "gemini-2.5-flash"), fetchImpl) };
       const result =
         provider === "openai"
           ? await runOpenAi({ ...common, apiKey: process.env.OPENAI_API_KEY ?? "", model: process.env.OPENAI_MODEL ?? "gpt-4o-mini", baseUrl: (process.env.OPENAI_API_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "") })

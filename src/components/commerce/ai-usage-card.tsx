@@ -15,6 +15,10 @@ export function AiUsageCard({ workspaceId }: { workspaceId: string }) {
   }, [workspaceId]);
 
   if (!usage) return null;
+  // Prices differ by model, so the estimate only appears when you set them.
+  const inputPrice = Number(process.env.NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK);
+  const outputPrice = Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK);
+  const cost = inputPrice > 0 && outputPrice > 0 ? (usage.input_tokens * inputPrice + usage.output_tokens * outputPrice) / 1_000_000 : null;
   return (
     <Card>
       <CardHeader>
@@ -30,6 +34,7 @@ export function AiUsageCard({ workspaceId }: { workspaceId: string }) {
             </div>
           ))}
         </dl>
+        {cost !== null && <p className="mt-3 text-sm">Estimated cost: <span className="font-semibold">USD {cost.toFixed(4)}</span></p>}
       </CardContent>
     </Card>
   );
