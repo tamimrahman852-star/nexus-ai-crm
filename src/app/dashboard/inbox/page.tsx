@@ -11,7 +11,7 @@ import { getBrowserClient } from "@/lib/supabase/client";
 
 interface Message { comment_id: string; kind: string; page_id: string; target: string | null; message: string; reply: string | null; status: string; ai_label: string | null; assignee_id: string | null; note: string; created_at: string }
 
-const CHANNELS: Record<string, string> = { fb_comment: "Facebook comment", fb_message: "Messenger", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp", yt_comment: "YouTube", api: "Website/app" };
+const CHANNELS: Record<string, string> = { fb_comment: "Facebook comment", fb_message: "Messenger", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp", yt_comment: "YouTube", api: "Website/app", web_chat: "Website chat" };
 const FILTERS = { waiting: ["pending", "failed"], replied: ["replied"], all: null } as const;
 
 export default function InboxPage() {
@@ -114,7 +114,7 @@ export default function InboxPage() {
                 {members.filter((u) => u.role !== "viewer").map((u) => <option key={u.userId} value={u.userId}>{u.name}</option>)}
               </select>
             )}
-            {!person && m.kind.endsWith("_message") && m.target && <Button size="sm" variant="ghost" onClick={() => { setPerson(m); setMessages(null); }}>Conversation history</Button>}
+            {!person && (m.kind.endsWith("_message") || m.kind === "web_chat") && m.target && <Button size="sm" variant="ghost" onClick={() => { setPerson(m); setMessages(null); }}>Conversation history</Button>}
           </div>
         </div>
       ))}

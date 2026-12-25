@@ -22,7 +22,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Ticket assignment, SLA, customer replies from a ticket
 - [ ] Autopilot follow-ups: email/push notifications, reply language and templates, complaint tickets, AI usage logging for scheduled runs
 - [x] Unified inbox for social and app messages: filters, search, reply, assignment, notes, history (untested live)
-- [ ] Inbox: email, website live chat widget, attachments, unread state, response time analytics
+- [x] Website live chat box with AI replies (untested live)
+- [ ] Inbox: email, attachments, unread state, response time analytics
 - [ ] Support tickets, SLA, notifications and preferences
 - [x] Inventory: reorder levels, restock suggestions, suppliers, stock updates, change history (untested live)
 - [ ] Warehouses, purchase orders, variant stock

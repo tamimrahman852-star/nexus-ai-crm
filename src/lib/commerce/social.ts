@@ -11,10 +11,10 @@ import { channelToken, youtube } from "@/lib/commerce/youtube";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Db = NonNullable<ReturnType<typeof createAdminClient>>;
-export type Kind = "fb_comment" | "fb_message" | "ig_comment" | "ig_message" | "wa_message" | "yt_comment" | "api";
+export type Kind = "fb_comment" | "fb_message" | "ig_comment" | "ig_message" | "wa_message" | "yt_comment" | "web_chat" | "api";
 export interface Incoming { id: string; kind: Kind; pageId: string; target: string; message: string }
 
-const NAMES: Record<Kind, string> = { fb_comment: "Facebook comment", fb_message: "Messenger message", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp message", api: "Website/app message", yt_comment: "YouTube comment" };
+const NAMES: Record<Kind, string> = { fb_comment: "Facebook comment", fb_message: "Messenger message", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp message", api: "Website/app message", yt_comment: "YouTube comment", web_chat: "Website chat message" };
 
 /** The key a custom website or app uses. Derived, so nothing extra is stored. */
 export const apiKey = (ws: string, secret: string) => `${ws}.${createHmac("sha256", secret).update(`channel-api:${ws}`).digest("hex")}`;
@@ -38,7 +38,7 @@ export async function sendReply(db: Db, ws: string, item: Omit<Incoming, "messag
   else if (item.kind === "fb_comment") await graph(db, ws, item.pageId, `${to}/comments`, { message: text });
   else if (item.kind === "ig_comment") await graph(db, ws, item.pageId, `${to}/replies`, { message: text });
   else if (item.kind === "wa_message") await graph(db, ws, item.pageId, `${encodeURIComponent(item.pageId)}/messages`, { messaging_product: "whatsapp", to: item.target, type: "text", text: { body: text } });
-  else if (item.kind !== "api") await graph(db, ws, item.pageId, "me/messages", { recipient: { id: item.target }, messaging_type: "RESPONSE", message: { text } });
+  else if (item.kind !== "api" && item.kind !== "web_chat") await graph(db, ws, item.pageId, "me/messages", { recipient: { id: item.target }, messaging_type: "RESPONSE", message: { text } });
 }
 
 /** Decides what to do with one new comment or message and tells the admins. */
