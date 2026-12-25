@@ -2,19 +2,21 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth/session";
+import { saveItems } from "@/lib/commerce/save";
 import { woo } from "@/lib/commerce/woo-client";
-import { decrypt, encrypt, mappers, RESOURCES, type Resource } from "@/lib/commerce/woocommerce";
+import { webhookSecret } from "@/lib/commerce/webhook";
+import { decrypt, encrypt, RESOURCES, type Resource } from "@/lib/commerce/woocommerce";
 import { assertPublicUrl } from "@/lib/net/safe-fetch";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const PER_PAGE = 50;
 const PATHS: Record<Resource, string> = { products: "products", customers: "customers", orders: "orders", reviews: "products/reviews" };
-const TABLES: Record<Resource, string> = { products: "products", customers: "store_customers", orders: "orders", reviews: "reviews" };
 
 const body = z.union([
   z.object({ action: z.literal("connect"), url: z.string().max(300), key: z.string().startsWith("ck_").max(100), secret: z.string().startsWith("cs_").max(100) }),
   z.object({ action: z.literal("sync"), storeId: z.string().uuid(), resource: z.enum(RESOURCES), page: z.number().int().min(1) }),
   z.object({ action: z.literal("disconnect"), storeId: z.string().uuid() }),
+  z.object({ action: z.literal("webhook"), storeId: z.string().uuid() }),
 ]);
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -51,6 +53,11 @@ export async function POST(request: Request) {
     const { data: store } = await db.from("stores").select("id, url").eq("id", input.storeId).eq("workspace_id", ws).maybeSingle();
     if (!store) return fail("Store not found.", 404);
 
+    if (input.action === "webhook") {
+      const site = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
+      return NextResponse.json({ url: `${site.replace(/\/+$/, "")}/api/webhooks/woocommerce/${store.id}`, secret: webhookSecret(store.id, encryptionKey) });
+    }
+
     if (input.action === "disconnect") {
       // Keys are removed; data already synced stays.
       await db.from("store_secrets").delete().eq("store_id", store.id);
@@ -62,42 +69,10 @@ export async function POST(request: Request) {
     if (!secret) return fail("This store is disconnected. Connect it again.", 409);
     const { resource, page } = input;
     const { data, pages } = await woo(store.url, `${PATHS[resource]}?per_page=${PER_PAGE}&page=${page}`, decrypt(secret.encrypted, encryptionKey));
-    const owner = { workspace_id: ws, store_id: store.id };
-
-    const idMap = async (table: string, column: string, values: string[]) => {
-      if (!values.length) return new Map<string, string>();
-      const { data: rows, error } = await db.from(table).select(`id, ${column}`).eq("store_id", store.id).in(column, values);
-      if (error) throw new Error("Saved records could not be read.");
-      return new Map((rows as unknown as Record<string, string>[]).map((row) => [row[column], row.id]));
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const items = data as any[];
-    const customers = resource === "orders" ? await idMap("store_customers", "source_id", items.map((o) => String(o.customer_id))) : null;
-    const reviewers = resource === "reviews" ? await idMap("store_customers", "email", items.map((r) => r.reviewer_email).filter(Boolean)) : null;
-    const reviewed = resource === "reviews" ? await idMap("products", "source_id", items.map((r) => String(r.product_id))) : null;
-    const rows = items.map((item) => ({
-      ...owner,
-      ...mappers[resource](item),
-      ...(customers && { customer_id: customers.get(String(item.customer_id)) ?? null }),
-      ...(reviewed && { product_id: reviewed.get(String(item.product_id)) ?? null, customer_id: reviewers?.get(item.reviewer_email) ?? null }),
-    }));
-
-    if (rows.length) {
-      const { data: savedRows, error } = await db.from(TABLES[resource]).upsert(rows, { onConflict: "store_id,source_id" }).select("id, source_id");
-      if (error) throw new Error(`${resource} could not be saved.`);
-      if (resource === "orders") {
-        const orderIds = new Map(savedRows.map((row) => [row.source_id, row.id]));
-        const products = await idMap("products", "source_id", items.flatMap((o) => o.line_items.map((l: { product_id: number }) => String(l.product_id))));
-        const lines = items.flatMap((o) => o.line_items.map((l: { id: number; product_id: number; name: string; quantity: number; total: string }) => ({ workspace_id: ws, order_id: orderIds.get(String(o.id)), product_id: products.get(String(l.product_id)) ?? null, source_id: String(l.id), name: l.name, quantity: l.quantity, total: Number(l.total) })));
-        const cleared = await db.from("order_items").delete().in("order_id", [...orderIds.values()]);
-        const added = lines.length ? await db.from("order_items").insert(lines) : { error: null };
-        if (cleared.error || added.error) throw new Error("Order items could not be saved.");
-      }
-    }
+    const count = await saveItems(db, ws, store.id, resource, data);
     const done = page >= pages;
     if (done && resource === "reviews") await db.from("stores").update({ status: "connected", last_synced_at: new Date().toISOString(), last_error: null }).eq("id", store.id);
-    return NextResponse.json({ count: rows.length, done });
+    return NextResponse.json({ count, done });
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "The store could not be reached.";
     if (input.action === "sync") await db.from("stores").update({ status: "error", last_error: message }).eq("id", input.storeId).eq("workspace_id", ws);

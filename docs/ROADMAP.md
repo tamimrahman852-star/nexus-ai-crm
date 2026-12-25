@@ -10,7 +10,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Moderation follow-ups: opt-in write-back to WooCommerce, threshold, audit log view, exact-duplicate check, restore/flag/resolve (untested live)
 - [x] AI request, token and timing log with 30-day summary (provider and model are set by env)
 - [ ] AI follow-ups: cost estimate, retry, prompt versions, settings UI
-- [ ] WooCommerce webhooks, scheduled sync, variations, categories, coupons, refunds, inventory, shipping, taxes, sync logs
+- [x] WooCommerce webhooks (orders, products, customers) and scheduled incremental sync (untested live)
+- [ ] WooCommerce variations, categories, coupons, refunds, inventory history, shipping, taxes, sync logs UI
 - [ ] AI customer replies with approval levels
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
 - [ ] Support tickets, SLA, notifications and preferences

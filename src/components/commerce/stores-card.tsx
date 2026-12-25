@@ -22,6 +22,7 @@ async function call(payload: object) {
 export function StoresCard({ workspaceId }: { workspaceId: string }) {
   const [stores, setStores] = useState<Store[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [hook, setHook] = useState<{ id: string; url: string; secret: string } | null>(null);
 
   const load = useCallback(async () => {
     const { data } = (await getBrowserClient()?.from("stores").select("id, name, status, last_synced_at, last_error").eq("workspace_id", workspaceId).order("created_at")) ?? {};
@@ -86,11 +87,19 @@ export function StoresCard({ workspaceId }: { workspaceId: string }) {
             {store.status !== "disconnected" && (
               <div className="flex gap-2">
                 <Button variant="outline" disabled={!!busy} onClick={() => void run("Syncing…", () => sync(store.id))}>Sync now</Button>
+                <Button variant="ghost" disabled={!!busy} onClick={() => void run("Loading…", async () => setHook({ id: store.id, ...(await call({ action: "webhook", storeId: store.id })) }))}>Webhook</Button>
                 <Button variant="ghost" disabled={!!busy} onClick={() => void run("Disconnecting…", async () => { await call({ action: "disconnect", storeId: store.id }); })}>Disconnect</Button>
               </div>
             )}
           </div>
         ))}
+        {hook && (
+          <div className="space-y-1 rounded-md border p-3 text-sm">
+            <p>In WooCommerce → Settings → Advanced → Webhooks, add one webhook per topic (order, product and customer: created, updated, deleted):</p>
+            <p className="break-all">Delivery URL: <code>{hook.url}</code></p>
+            <p className="break-all">Secret: <code>{hook.secret}</code></p>
+          </div>
+        )}
         <form onSubmit={connect} className="grid gap-2">
           <Input name="url" type="url" required placeholder="https://yourstore.com" aria-label="Store address" />
           <Input name="key" required placeholder="Consumer key (ck_…)" aria-label="Consumer key" autoComplete="off" />

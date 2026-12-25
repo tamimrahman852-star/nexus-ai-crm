@@ -312,6 +312,11 @@ Without the Supabase variables the deployment still works as a guest-only demo.
 
 Review decision store-e pathate WooCommerce key-er permission **Read/Write** hote hobe, ar Reviews page-e option ta on korte hobe.
 
+### Auto sync (prottek ghontay)
+
+1. Netlify-te `CRON_SECRET` add korun (random 32+ character).
+2. GitHub → Settings → Secrets and variables → Actions-e duto secret din: `CRON_SECRET` (hubohu eki value) ar `SITE_URL` (jemon `https://nexus-ai-crm.netlify.app`).
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

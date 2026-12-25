@@ -1,0 +1,22 @@
+name: Store sync
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+concurrency: store-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      SITE_URL: ${{ secrets.SITE_URL }}
+    steps:
+      - name: Sync due stores
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$SITE_URL" ]; then echo "Secrets not set; skipping."; exit 0; fi
+          for i in $(seq 1 500); do
+            body=$(curl -fsS -m 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/sync")
+            echo "$body"
+            case "$body" in *'"more":false'*) break ;; esac
+          done
