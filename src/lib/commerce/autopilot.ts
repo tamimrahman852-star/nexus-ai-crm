@@ -10,7 +10,12 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 type Db = NonNullable<ReturnType<typeof createAdminClient>>;
 const BATCH = 4;
 
-const notify = (db: Db, ws: string, message: string, needsAction = false) => db.from("notifications").insert({ workspace_id: ws, message, needs_action: needsAction });
+/** Tells every owner and admin, through the CRM's own notifications. */
+async function notify(db: Db, ws: string, message: string, needsAction = false) {
+  const { data } = await db.from("workspace_members").select("user_id").eq("workspace_id", ws).in("role", ["owner", "admin"]);
+  const title = needsAction ? "Autopilot needs you" : "Autopilot";
+  if (data?.length) await db.from("notifications").insert(data.map((m) => ({ workspace_id: ws, owner_id: m.user_id, title, body: message })));
+}
 
 async function storeAccess(db: Db, ws: string, storeId: string) {
   const key = process.env.STORE_ENCRYPTION_KEY ?? "";

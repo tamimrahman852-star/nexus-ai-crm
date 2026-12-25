@@ -12,7 +12,7 @@ import { getBrowserClient } from "@/lib/supabase/client";
 
 interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; confirm_limit?: number }
 interface Reply { review_id: string; body: string; status: string; reviews: { content: string } | null }
-interface Note { id: string; message: string; needs_action: boolean; created_at: string }
+interface Note { id: string; title: string; body: string | null; created_at: string }
 
 const TOGGLES = [
   ["autopilot", "Autopilot on (acts on new reviews and orders only)"],
@@ -23,7 +23,7 @@ const TOGGLES = [
 ] as const;
 
 export default function AutopilotPage() {
-  const { mode, workspaceId, isAdmin } = useCrm();
+  const { mode, userId, workspaceId, isAdmin } = useCrm();
   const [settings, setSettings] = useState<Settings>({});
   const [replies, setReplies] = useState<Reply[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -36,14 +36,14 @@ export default function AutopilotPage() {
     const [s, r, n, st] = await Promise.all([
       db.from("moderation_settings").select("*").eq("workspace_id", workspaceId).maybeSingle(),
       db.from("review_replies").select("review_id, body, status, reviews(content)").eq("workspace_id", workspaceId).in("status", ["pending", "failed"]).limit(20),
-      db.from("notifications").select("id, message, needs_action, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(30),
+      db.from("notifications").select("id, title, body, created_at").eq("workspace_id", workspaceId).eq("owner_id", userId).like("title", "Autopilot%").order("created_at", { ascending: false }).limit(30),
       db.from("stores").select("id, name").eq("workspace_id", workspaceId).neq("status", "disconnected"),
     ]);
     setSettings(s.data ?? {});
     setReplies((r.data ?? []) as unknown as Reply[]);
     setNotes(n.data ?? []);
     setStores(st.data ?? []);
-  }, [mode, workspaceId]);
+  }, [mode, userId, workspaceId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -121,7 +121,7 @@ export default function AutopilotPage() {
             {notes.length === 0 && <li className="text-muted-foreground">Nothing yet.</li>}
             {notes.map((n) => (
               <li key={n.id} className="py-2">
-                <span className={n.needs_action ? "font-medium text-destructive" : ""}>{n.message}</span>
+                <span className={n.title === "Autopilot needs you" ? "font-medium text-destructive" : ""}>{n.body}</span>
                 <span className="block text-muted-foreground">{new Date(n.created_at).toLocaleString()}</span>
               </li>
             ))}
