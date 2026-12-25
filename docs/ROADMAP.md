@@ -19,6 +19,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Messenger, Instagram comments/messages, WhatsApp text messages, inbound API for any website or app (untested live)
 - [x] YouTube channel comments via Google sign-in, checked on schedule (untested live)
 - [ ] Telegram
+- [x] Email alerts for approvals, automatic complaint tickets with status and notes (untested live)
+- [ ] Ticket assignment, SLA, customer replies from a ticket
 - [ ] Autopilot follow-ups: email/push notifications, reply language and templates, complaint tickets, AI usage logging for scheduled runs
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
 - [ ] Support tickets, SLA, notifications and preferences

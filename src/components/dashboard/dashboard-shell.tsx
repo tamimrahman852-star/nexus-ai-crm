@@ -8,6 +8,7 @@ import {
   Bell,
   Bot,
   CheckSquare,
+  LifeBuoy,
   LogOut,
   UserPlus,
   Users,
@@ -63,6 +64,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/business", label: "Business", icon: Store },
   { href: "/dashboard/reviews", label: "Reviews", icon: MessageSquare },
   { href: "/dashboard/autopilot", label: "Autopilot", icon: Bell },
+  { href: "/dashboard/tickets", label: "Tickets", icon: LifeBuoy },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];

@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 import { completeJson } from "@/lib/ai/engine";
+import { openTicket } from "@/lib/commerce/alerts";
 import { notify } from "@/lib/commerce/autopilot";
 import { buildPrompt, decide, verdictSchema } from "@/lib/commerce/moderation";
 import { decrypt } from "@/lib/commerce/woocommerce";
@@ -54,6 +55,7 @@ export async function handleIncoming(db: Db, ws: string, item: Incoming): Promis
     const verdict = await completeJson(buildPrompt(item.message, null, null), verdictSchema);
     if (!verdict) throw new Error("AI is not set up.");
     const v = verdict.value;
+    await openTicket(db, ws, `${item.kind}:${item.id}`, v.label, item.message);
     const isComment = item.kind === "fb_comment" || item.kind === "ig_comment" || item.kind === "yt_comment";
     if ((isComment || item.kind === "api") && decide(v, null, s.auto_quarantine, Number(s.threshold)).decision) {
       // On YouTube spam is held for review, not deleted.

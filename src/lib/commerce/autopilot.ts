@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 
 import { completeJson } from "@/lib/ai/engine";
+import { emailAlert, openTicket } from "@/lib/commerce/alerts";
 import { buildPrompt, decide, verdictSchema } from "@/lib/commerce/moderation";
 import { storePost, woo } from "@/lib/commerce/woo-client";
 import { decrypt } from "@/lib/commerce/woocommerce";
@@ -15,6 +16,7 @@ export async function notify(db: Db, ws: string, message: string, needsAction = 
   const { data } = await db.from("workspace_members").select("user_id").eq("workspace_id", ws).in("role", ["owner", "admin"]);
   const title = needsAction ? "Autopilot needs you" : "Autopilot";
   if (data?.length) await db.from("notifications").insert(data.map((m) => ({ workspace_id: ws, owner_id: m.user_id, title, body: message })));
+  if (needsAction && data?.length) await emailAlert(db, ws, data.map((m) => m.user_id));
 }
 
 export async function storeAccess(db: Db, ws: string, storeId: string) {
@@ -59,6 +61,7 @@ export async function runAutopilot(db: Db, ws: string): Promise<boolean> {
     const outcome = decide(v, review.rating, s.auto_quarantine, Number(s.threshold));
     await db.from("reviews").update({ ai_label: v.label, ai_confidence: v.confidence, ai_risk: v.risk, ai_explanation: v.explanation, ai_evidence: v.evidence, analyzed_at: new Date().toISOString(), needs_review: outcome.needsReview, decision: outcome.decision }).eq("id", review.id);
     handled += 1;
+    await openTicket(db, ws, `review:${review.id}`, v.label, review.content);
     const excerpt = `"${review.content.slice(0, 80)}"`;
 
     if (outcome.decision === "quarantined") {
