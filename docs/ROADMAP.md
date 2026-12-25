@@ -24,8 +24,10 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram
 - [ ] Support tickets, SLA, notifications and preferences
 - [ ] Order management and inventory (alerts, forecasting, suppliers, warehouses)
-- [ ] Customer 360 and customer intelligence
-- [ ] Product intelligence pages
+- [x] Customer 360 basics: orders, spend, segments, history (untested live)
+- [ ] Customer churn and lifetime value predictions, data export and deletion requests
+- [x] Product intelligence basics: sales, reviews, complaints, stock estimate (untested live)
+- [ ] Product trend alerts, return rates, AI summaries
 - [ ] Analytics: filters, comparisons, CSV/Excel/PDF export, scheduled reports, AI performance
 - [ ] Business copilot on commerce data
 - [ ] Visual workflow builder
