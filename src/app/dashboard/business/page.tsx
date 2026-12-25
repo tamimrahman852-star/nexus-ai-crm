@@ -7,6 +7,7 @@ import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recha
 import { useCrm } from "@/components/crm/crm-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { downloadCsv } from "@/lib/commerce/csv";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 interface Summary {
@@ -66,6 +67,22 @@ export default function BusinessPage() {
       });
     return () => { stale = true; };
   }, [mode, workspaceId, tab, page]);
+
+  /** Exports every row of the open list, fetched in blocks. */
+  async function exportList() {
+    const client = getBrowserClient();
+    if (!client) return;
+    const list = LISTS[tab];
+    const columns = list.columns.split(", ").slice(1);
+    const all: Record<string, unknown>[] = [];
+    for (let start = 0; start < 20_000; start += 1000) {
+      const { data, error: failed } = await client.from(list.table).select(list.columns).eq("workspace_id", workspaceId).order("id").range(start, start + 999);
+      if (failed) return setError("The export failed.");
+      all.push(...(data as unknown as Record<string, unknown>[]));
+      if (data.length < 1000) break;
+    }
+    downloadCsv(tab.toLowerCase(), columns, all.map((row) => columns.map((c) => row[c])));
+  }
 
   if (mode !== "user") return <p className="text-sm text-muted-foreground">Business data needs a real account with a connected store.</p>;
 
@@ -154,6 +171,7 @@ export default function BusinessPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
+          <Button size="sm" variant="outline" disabled={!rows?.length} onClick={() => void exportList()}>Export CSV</Button>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>

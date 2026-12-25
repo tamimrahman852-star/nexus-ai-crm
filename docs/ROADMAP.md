@@ -42,3 +42,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Shopify webhooks, reviews and write actions
 - [x] CSV import for products and customers; invoices and quotations with print/PDF (untested live)
 - [ ] Excel import, invoice emailing, expenses, profit and loss
+- [x] Expenses, profit and loss per currency, CSV export of business lists and expenses (untested live)
+- [ ] Excel/PDF reports, scheduled reports, dashboard filters and period comparison
