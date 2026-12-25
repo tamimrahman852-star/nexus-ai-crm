@@ -46,5 +46,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Custom date range with comparison to the previous period
 - [ ] Excel/PDF reports, scheduled reports, dashboard filters by store, product, country
 - [x] AI Business Manager: daily to-do list from real data, urgent alerts, Bengali plan (untested live)
-- [x] AI Manager: work list from real data, daily digest, WooCommerce order status changes (untested live)
+- [x] Open orders with WooCommerce status changes on the Today page (untested live)
 - [ ] Two-account isolation test on the live database; platform super admin across sellers

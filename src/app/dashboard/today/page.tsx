@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 
+import { OpenOrders } from "@/components/commerce/open-orders";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ export default function TodayPage() {
           </CardContent>
         </Card>
       ))}
+      <OpenOrders workspaceId={workspaceId} isAdmin={isAdmin} />
     </div>
   );
 }

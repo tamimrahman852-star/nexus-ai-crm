@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
 import { runAutopilot } from "@/lib/commerce/autopilot";
-import { sendDigests } from "@/lib/commerce/digest";
 import { pollYouTube } from "@/lib/commerce/youtube-poll";
 import { safeEqual } from "@/lib/commerce/webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -15,6 +14,5 @@ export async function POST(request: Request) {
   let more = false;
   for (const row of data ?? []) more = (await runAutopilot(db, row.workspace_id)) || more;
   await pollYouTube(db);
-  await sendDigests(db);
   return NextResponse.json({ more });
 }
