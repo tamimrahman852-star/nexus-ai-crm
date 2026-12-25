@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { Check, CircleAlert, Copy, Loader2, Plus, Send, Trash2 } from "lucide-react";
 
+import { AiUsageCard } from "@/components/commerce/ai-usage-card";
 import { StoresCard } from "@/components/commerce/stores-card";
 import { useCrm } from "@/components/crm/crm-provider";
 import { DataGate } from "@/components/crm/data-gate";
@@ -188,6 +189,7 @@ function IntegrationsContent() {
   return (
     <div className="space-y-6">
       {isAdmin && <StoresCard workspaceId={workspaceId} />}
+      {mode === "user" && <AiUsageCard workspaceId={workspaceId} />}
       <Card>
         <CardHeader>
           <CardTitle>Email</CardTitle>

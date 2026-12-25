@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { emailResultSchema, scoreResultSchema } from "@/lib/ai/schemas";
 import { mockEmail, mockScore } from "@/lib/ai/mock-engine";
 import type { AiAnalyzeRequest, AiAnalyzeResponse, EmailTone } from "@/types/crm";
+import { recordUsage } from "./usage";
 
 type Provider = "gemini" | "openai" | "mock";
 
@@ -63,7 +64,9 @@ function parseJson(raw: string): unknown {
   return JSON.parse(cleaned);
 }
 
-async function callGemini(prompt: string): Promise<unknown> {
+type Tokens = { input: number; output: number };
+
+async function callGemini(prompt: string, tokens: Tokens): Promise<unknown> {
   const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -80,13 +83,15 @@ async function callGemini(prompt: string): Promise<unknown> {
   );
   if (!response.ok) throw new Error(`Gemini request failed with status ${response.status}`);
 
-  const data = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const data = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+  tokens.input = data.usageMetadata?.promptTokenCount ?? 0;
+  tokens.output = data.usageMetadata?.candidatesTokenCount ?? 0;
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error("Gemini returned no content");
   return parseJson(text);
 }
 
-async function callOpenAI(prompt: string): Promise<unknown> {
+async function callOpenAI(prompt: string, tokens: Tokens): Promise<unknown> {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENAI_API_KEY ?? ""}` },
@@ -103,15 +108,27 @@ async function callOpenAI(prompt: string): Promise<unknown> {
   });
   if (!response.ok) throw new Error(`OpenAI request failed with status ${response.status}`);
 
-  const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+  const data = (await response.json()) as { choices?: { message?: { content?: string } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  tokens.input = data.usage?.prompt_tokens ?? 0;
+  tokens.output = data.usage?.completion_tokens ?? 0;
   const text = data.choices?.[0]?.message?.content;
   if (!text) throw new Error("OpenAI returned no content");
   return parseJson(text);
 }
 
 async function runModel<T extends z.ZodType>(provider: Exclude<Provider, "mock">, prompt: string, schema: T): Promise<z.infer<T>> {
-  const raw = provider === "gemini" ? await callGemini(prompt) : await callOpenAI(prompt);
-  return schema.parse(raw);
+  const tokens: Tokens = { input: 0, output: 0 };
+  const started = Date.now();
+  let ok = false;
+  try {
+    const raw = provider === "gemini" ? await callGemini(prompt, tokens) : await callOpenAI(prompt, tokens);
+    const value = schema.parse(raw);
+    ok = true;
+    return value;
+  } finally {
+    const model = provider === "gemini" ? (process.env.GEMINI_MODEL ?? "gemini-2.5-flash") : (process.env.OPENAI_MODEL ?? "gpt-4o-mini");
+    await recordUsage({ provider, model, input_tokens: tokens.input, output_tokens: tokens.output, duration_ms: Date.now() - started, ok });
+  }
 }
 
 /**
