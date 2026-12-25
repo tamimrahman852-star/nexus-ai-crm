@@ -58,6 +58,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/assistant", label: "Assistant", icon: Bot },
+  { href: "/dashboard/today", label: "Today", icon: Sparkles },
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
   { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/dashboard/team", label: "Team", icon: Users },
@@ -67,6 +68,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/tickets", label: "Tickets", icon: LifeBuoy },
   { href: "/dashboard/invoices", label: "Invoices", icon: Columns3 },
   { href: "/dashboard/finance", label: "Finance", icon: Columns3 },
+  { href: "/dashboard/manager", label: "AI Manager", icon: Sparkles },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
