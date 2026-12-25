@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { runAutopilot } from "@/lib/commerce/autopilot";
+import { pollYouTube } from "@/lib/commerce/youtube-poll";
 import { safeEqual } from "@/lib/commerce/webhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -12,5 +13,6 @@ export async function POST(request: Request) {
   const { data } = await db.from("moderation_settings").select("workspace_id").eq("autopilot", true).limit(20);
   let more = false;
   for (const row of data ?? []) more = (await runAutopilot(db, row.workspace_id)) || more;
+  await pollYouTube(db);
   return NextResponse.json({ more });
 }

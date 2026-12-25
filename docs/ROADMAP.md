@@ -17,7 +17,7 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Autopilot: auto spam hiding, review replies with approval, order confirmations, admin activity feed (untested live)
 - [x] Real-time autopilot from webhooks, 5-minute backstop, Facebook Page comments (untested live)
 - [x] Messenger, Instagram comments/messages, WhatsApp text messages, inbound API for any website or app (untested live)
-- [ ] YouTube channel comments (needs Google OAuth)
+- [x] YouTube channel comments via Google sign-in, checked on schedule (untested live)
 - [ ] Telegram
 - [ ] Autopilot follow-ups: email/push notifications, reply language and templates, complaint tickets, AI usage logging for scheduled runs
 - [ ] Unified inbox: email, website chat; then WhatsApp, Messenger, Instagram

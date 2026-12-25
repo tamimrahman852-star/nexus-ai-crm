@@ -172,6 +172,15 @@ export default function AutopilotPage() {
       </Card>
 
       <Card>
+        <CardHeader><CardTitle>YouTube channel</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>Sign in with the Google account that owns the channel. Comments waiting for approval appear in the list above.</p>
+          {/* A full page load is needed: this leaves the app for Google. */}
+          <Button size="sm" onClick={() => window.location.assign("/api/automation/youtube")}>Connect YouTube</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
         <CardHeader><CardTitle>Your own website or app</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
           <p>Your server sends each comment or message as <code className="break-all">POST /api/channels/inbound</code> with JSON <code>{'{"id","message"}'}</code> and gets back what to do. Keep the key on your server.</p>

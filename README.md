@@ -327,6 +327,8 @@ AI khoroch-er andaj dekhte chaile provider-er price (USD, proti 10 lakh token) d
 
 **Messenger, Instagram, WhatsApp:** eki webhook URL. Messenger-e `messages`, Instagram-e `comments` ar `messages`, WhatsApp-e `messages` subscribe korun.
 
+**YouTube:** console.cloud.google.com-e project banan, "YouTube Data API v3" on korun, OAuth client (Web application) banan, redirect URI `https://<site>/api/automation/youtube` din. Netlify-te `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` add kore Autopilot page-e **Connect YouTube** chapun. App "Testing" obosthay thakle apnar email test user-e add korun (token 7 din por expire hoy).
+
 **Nijer website/app:**
 
 ```
