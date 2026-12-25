@@ -40,3 +40,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Shopify connect and sync: products, customers, orders (untested live)
 - [x] Ticket assignment
 - [ ] Shopify webhooks, reviews and write actions
+- [x] CSV import for products and customers; invoices and quotations with print/PDF (untested live)
+- [ ] Excel import, invoice emailing, expenses, profit and loss

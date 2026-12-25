@@ -65,6 +65,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/reviews", label: "Reviews", icon: MessageSquare },
   { href: "/dashboard/autopilot", label: "Autopilot", icon: Bell },
   { href: "/dashboard/tickets", label: "Tickets", icon: LifeBuoy },
+  { href: "/dashboard/invoices", label: "Invoices", icon: Columns3 },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
 ];
