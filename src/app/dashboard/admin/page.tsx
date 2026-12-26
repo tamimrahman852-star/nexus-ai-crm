@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const FIELDS = [["monthly_usd", "Month $"], ["yearly_usd", "Year $"], ["daily_credits", "Credits/day"], ["monthly_credits", "Credits/month"]] as const;
@@ -64,6 +64,8 @@ export default function AdminPage() {
         ))}
       </dl>
       <p className="text-sm text-muted-foreground">Yearly payments count in full on the day received; monthly recurring spreads them. Taxes and refunds are not included unless you record them as expenses.</p>
+
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.limits} onChange={(e) => void send({ action: "limits", on: e.target.checked })} />Enforce plan limits on store connections and team members</label>
 
       <Card>
         <CardHeader><CardTitle>Add an expense (hosting, database, email)</CardTitle></CardHeader>

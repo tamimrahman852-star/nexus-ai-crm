@@ -85,6 +85,14 @@ await db.exec("reset role");
 for (let i = 0; i < 10; i++) await db.query(`select public.consume_credits('${wa}', 1, true)`);
 if ((await db.query(`select public.consume_credits('${wa}', 1, true) as ok`)).rows[0].ok) failures.push("the daily credit limit is not enforced");
 
+// Purchased credits are used after the daily allowance, and limits block only when switched on.
+await db.exec(`insert into credit_wallets values ('${wa}', 1)`);
+if (!(await db.query(`select public.consume_credits('${wa}', 1, true) as ok`)).rows[0].ok) failures.push("purchased credits are not used");
+if ((await db.query(`select public.consume_credits('${wa}', 1, true) as ok`)).rows[0].ok) failures.push("an empty wallet still allows use");
+await db.exec("update platform_settings set enforce_limits = true");
+try { await db.query(`insert into stores(workspace_id, platform, name) values ('${wa}', 'woocommerce', 'second')`); failures.push("the plan's connection limit is not enforced"); } catch { /* refused */ }
+await db.exec("update platform_settings set enforce_limits = false");
+
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);
 if (!(await db.query(`select 1 from orders where workspace_id = '${wa}'`)).rows.length) failures.push("A cannot read A's own orders");

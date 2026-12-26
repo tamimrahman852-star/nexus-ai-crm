@@ -24,6 +24,8 @@ export default function BillingPage() {
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planKey, setPlanKey] = useState("professional");
+  const [packs, setPacks] = useState<{ credits: number; price_usd: number }[]>([]);
+  const [wallet, setWallet] = useState(0);
   const [cycle, setCycle] = useState<"monthly" | "yearly">("monthly");
 
   useEffect(() => {
@@ -34,6 +36,8 @@ export default function BillingPage() {
     const wanted = new URLSearchParams(window.location.search).get("plan");
     if (wanted) setPlanKey(wanted);
     void db.from("billing_plans").select("key, name, monthly_usd, yearly_usd").gt("monthly_usd", 0).order("position").then(({ data }) => setPlans(data ?? []));
+    void db.from("credit_packs").select("credits, price_usd").order("credits").then(({ data }) => setPacks(data ?? []));
+    void db.from("credit_wallets").select("balance").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setWallet(data?.balance ?? 0));
     void fetch("/api/billing/start").then((r) => r.json()).then(setSetup);
     void db.from("billing_subscriptions").select("paid_until").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setUntil(data?.paid_until ?? null));
     void db.from("billing_payments").select("tran_id, plan, amount, status, method, created_at").eq("workspace_id", workspaceId).neq("status", "pending").order("created_at", { ascending: false }).limit(20).then(({ data }) => setPayments(data ?? []));
@@ -82,6 +86,23 @@ export default function BillingPage() {
               <Input name="city" required minLength={2} maxLength={50} placeholder="City" />
               <Button type="submit" disabled={busy}>{busy ? "Opening…" : "Pay now"}</Button>
               <p className="text-muted-foreground">Card and mobile banking details are entered on SSLCommerz, not here. It does not renew by itself.</p>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+      {setup?.ready && setup.usdToBdt && packs.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Extra AI credits</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={pay} className="space-y-2 text-sm">
+              <p>You have {wallet.toLocaleString("en-US")} purchased credits. They are used after your plan’s allowance and do not expire.</p>
+              <select name="pack" aria-label="Credit pack" className="block w-full rounded-md border bg-background p-2">
+                {packs.map((p) => <option key={p.credits} value={p.credits}>{p.credits.toLocaleString("en-US")} credits: ${Number(p.price_usd)} = BDT {Math.ceil(Number(p.price_usd) * (setup.usdToBdt ?? 0)).toLocaleString("en-US")}</option>)}
+              </select>
+              <Input name="phone" required minLength={6} maxLength={20} inputMode="tel" placeholder="Phone number" />
+              <Input name="address" required minLength={3} maxLength={100} placeholder="Address" />
+              <Input name="city" required minLength={2} maxLength={50} placeholder="City" />
+              <Button type="submit" disabled={busy}>Buy credits</Button>
             </form>
           </CardContent>
         </Card>

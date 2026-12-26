@@ -46,7 +46,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] SSLCommerz subscription payment, monthly and yearly (untested with the gateway)
 - [x] Editable plans table, pricing page, daily and monthly AI credits (limits off until BILLING_ENFORCE=true; untested live)
 - [x] Pay for a chosen plan through SSLCommerz (USD to BDT rate), with proration on plan change (untested with the gateway)
-- [ ] Business limits (websites, customers, orders, storage) and feature entitlements
+- [x] Optional limits on store connections and team size; extra AI credit packs (untested live)
+- [ ] Limits for social channels, customers, orders, comments, storage; feature entitlements
 - [ ] Per-operation and per-model credit rates, purchased credits, usage warnings
 - [x] Platform owner page: revenue, estimated cost and profit, expenses, plan editing, giving plans (untested live)
 - [ ] Custom plan inquiry form and quotations, budgets and AI kill switch
