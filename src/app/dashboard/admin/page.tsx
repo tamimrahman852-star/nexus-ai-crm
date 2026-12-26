@@ -8,9 +8,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const BUDGETS = [["daily_usd", "Daily budget $"], ["monthly_usd", "Monthly budget $"], ["free_monthly_usd", "Free users a month $"], ["daily_requests", "Requests a day"]] as const;
 const FIELDS = [["monthly_usd", "Month $"], ["yearly_usd", "Year $"], ["daily_credits", "Credits/day"], ["monthly_credits", "Credits/month"]] as const;
 
 export default function AdminPage() {
@@ -66,6 +67,20 @@ export default function AdminPage() {
       <p className="text-sm text-muted-foreground">Yearly payments count in full on the day received; monthly recurring spreads them. Taxes and refunds are not included unless you record them as expenses.</p>
 
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.limits} onChange={(e) => void send({ action: "limits", on: e.target.checked })} />Enforce plan limits on store connections and team members</label>
+
+      <Card>
+        <CardHeader><CardTitle>AI safety</CardTitle></CardHeader>
+        <CardContent>
+          <form key={JSON.stringify(data.ai)} className="space-y-2 text-sm" onSubmit={(e) => submit(e, (f) => ({ action: "ai", ai_disabled: f.ai_disabled === "on", ...Object.fromEntries(BUDGETS.map(([name]) => [name, f[name] === "" ? null : Number(f[name])])) }))}>
+            <label className="flex items-center gap-2 font-medium"><input type="checkbox" name="ai_disabled" defaultChecked={data.ai.ai_disabled} />Stop all AI requests</label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {BUDGETS.map(([name, label]) => <label key={name} className="block">{label}<Input name={name} type="number" min={0} step={name === "daily_requests" ? "1" : "0.01"} defaultValue={data.ai[name] ?? ""} /></label>)}
+            </div>
+            <p className="text-muted-foreground">Empty means no limit. Dollar budgets need the AI price variables; the request limit works without them. Requests already in progress can pass a limit slightly.</p>
+            <Button type="submit">Save</Button>
+          </form>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle>Add an expense (hosting, database, email)</CardTitle></CardHeader>

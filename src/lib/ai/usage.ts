@@ -23,7 +23,12 @@ async function currentWorkspace() {
 export async function reserveCredit() {
   const ws = await currentWorkspace();
   const db = createAdminClient();
-  if (!ws || !db) return;
+  if (!db) return;
+  // The platform owner's switch and budgets come first. If they cannot be read, nothing is sent.
+  const gate = await db.rpc("ai_gate", { p_ws: ws, p_in: Number(process.env.NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK) || 0, p_out: Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK) || 0 });
+  if (gate.error) throw new Error("AI limits could not be checked.");
+  if (gate.data) throw new Error(gate.data as string);
+  if (!ws) return;
   const { data, error } = await db.rpc("consume_credits", { p_ws: ws, p_credits: 1, p_enforce: process.env.BILLING_ENFORCE === "true" });
   if (process.env.BILLING_ENFORCE === "true" && (error || data !== true)) throw new Error("AI credit limit reached. Upgrade the plan or wait for the next reset.");
 }

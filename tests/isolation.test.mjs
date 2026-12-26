@@ -76,7 +76,7 @@ for (const sql of [
 }
 try { await db.query("select public.apply_payment('x', 'x')"); failures.push("a signed-in user can mark payments as paid"); } catch { /* refused, as it should be */ }
 try { await db.query(`select public.consume_credits('${wa}', -5, false)`); failures.push("a signed-in user can change AI credits"); } catch { /* refused */ }
-for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses"]) {
+for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses", "select public.ai_gate(null, 0, 0)", "select * from platform_settings"]) {
   try { await db.query(sql); failures.push(`a signed-in user can use: ${sql}`); } catch { /* refused */ }
 }
 await db.exec("reset role");
@@ -92,6 +92,15 @@ if ((await db.query(`select public.consume_credits('${wa}', 1, true) as ok`)).ro
 await db.exec("update platform_settings set enforce_limits = true");
 try { await db.query(`insert into stores(workspace_id, platform, name) values ('${wa}', 'woocommerce', 'second')`); failures.push("the plan's connection limit is not enforced"); } catch { /* refused */ }
 await db.exec("update platform_settings set enforce_limits = false");
+
+// The kill switch stops AI, and nothing is blocked when it is off.
+const gate = async () => (await db.query("select public.ai_gate(null, 1, 1) as why")).rows[0].why;
+if (await gate()) failures.push("AI is blocked with no limits set");
+await db.exec("update platform_settings set ai_disabled = true");
+if (!(await gate())) failures.push("the AI kill switch does not work");
+await db.exec("update platform_settings set ai_disabled = false, daily_requests = 0");
+if (!(await gate())) failures.push("the daily request limit does not work");
+await db.exec("update platform_settings set daily_requests = null");
 
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);
