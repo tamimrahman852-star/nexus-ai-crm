@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getBrowserClient } from "@/lib/supabase/client";
 
-interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; email_alerts?: boolean; confirm_limit?: number; business_info?: string }
+interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; email_alerts?: boolean; weekly_report?: boolean; confirm_limit?: number; business_info?: string }
 interface Reply { review_id: string; body: string; status: string; reviews: { content: string } | null }
 interface Note { id: string; title: string; body: string | null; created_at: string }
 
@@ -21,6 +21,7 @@ const TOGGLES = [
   ["sync_to_store", "Apply hiding on the store too"],
   ["auto_confirm", "Send order confirmations to customers"],
   ["email_alerts", "Email me when something needs approval"],
+  ["weekly_report", "Email me a weekly sales report"],
 ] as const;
 
 export default function AutopilotPage() {

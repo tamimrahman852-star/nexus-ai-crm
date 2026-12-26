@@ -3,7 +3,7 @@ export default async () => {
   const secret = process.env.CRON_SECRET;
   if (!secret || !process.env.URL) return new Response("skipped");
   const call = (path) => fetch(`${process.env.URL}${path}`, { method: "POST", headers: { Authorization: `Bearer ${secret}` } }).catch(() => null);
-  await Promise.all([call("/api/cron/autopilot"), call("/api/cron/sync"), call("/api/cron/shopify"), call("/api/cron/briefing"), call("/api/cron/webhooks")]);
+  await Promise.all([call("/api/cron/autopilot"), call("/api/cron/sync"), call("/api/cron/shopify"), call("/api/cron/briefing"), call("/api/cron/webhooks"), call("/api/cron/report")]);
   return new Response("ok");
 };
 
