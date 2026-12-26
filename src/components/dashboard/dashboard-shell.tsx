@@ -31,6 +31,7 @@ import {
   Inbox,
   Receipt,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
@@ -69,6 +70,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/dashboard/business", label: "Business", icon: Store },
   { href: "/dashboard/inventory", label: "Inventory", icon: Boxes },
+  { href: "/dashboard/warehouses", label: "Warehouses", icon: Warehouse },
   { href: "/dashboard/insights", label: "Insights", icon: Users },
   { href: "/dashboard/inbox", label: "Inbox", icon: Inbox },
   { href: "/dashboard/reviews", label: "Reviews", icon: MessageSquare },

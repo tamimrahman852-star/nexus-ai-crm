@@ -26,7 +26,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Inbox: email, attachments, unread state, response time analytics
 - [ ] Support tickets, SLA, notifications and preferences
 - [x] Inventory: reorder levels, restock suggestions, suppliers, stock updates, change history (untested live)
-- [ ] Warehouses, purchase orders, variant stock
+- [x] Warehouses: stock per warehouse and transfers (untested live)
+- [ ] Purchase orders, variant stock
 - [x] Customer 360 basics: orders, spend, segments, history (untested live)
 - [ ] Customer churn and lifetime value predictions, data export and deletion requests
 - [x] Product intelligence basics: sales, reviews, complaints, stock estimate (untested live)
