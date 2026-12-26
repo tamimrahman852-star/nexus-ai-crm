@@ -36,7 +36,7 @@ export default async function PricingPage() {
                 {LABELS.map(([field, label]) => <li key={field} className="text-muted-foreground">{label}: {count(p.limits[field])}</li>)}
               </ul>
               {p.key === "custom" && email && <a className="mt-3 inline-block font-medium underline" href={`mailto:${email}?subject=NexusAI custom plan`}>Contact sales</a>}
-              {p.key !== "custom" && <Link className="mt-3 inline-block font-medium underline" href={p.key === "free" ? "/signup" : "/dashboard/billing"}>{p.key === "free" ? "Start free" : "Subscribe"}</Link>}
+              {p.key !== "custom" && <Link className="mt-3 inline-block font-medium underline" href={p.key === "free" ? "/signup" : `/dashboard/billing?plan=${p.key}`}>{p.key === "free" ? "Start free" : "Subscribe"}</Link>}
             </section>
           );
         })}

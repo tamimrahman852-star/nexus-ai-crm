@@ -6,12 +6,12 @@ import { billingConfig } from "@/lib/billing/sslcommerz";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const input = z.object({ plan: z.enum(["monthly", "yearly"]), phone: z.string().trim().min(6).max(20), address: z.string().trim().min(3).max(100), city: z.string().trim().min(2).max(50) });
+const input = z.object({ planKey: z.string().max(40), plan: z.enum(["monthly", "yearly"]), phone: z.string().trim().min(6).max(20), address: z.string().trim().min(3).max(100), city: z.string().trim().min(2).max(50) });
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function GET() {
   const c = billingConfig();
-  return NextResponse.json({ ready: Boolean(c.storeId && c.password), live: c.live, prices: c.prices });
+  return NextResponse.json({ ready: Boolean(c.storeId && c.password), live: c.live, usdToBdt: c.usdToBdt });
 }
 
 export async function POST(request: Request) {
@@ -21,15 +21,18 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail("Fill in your phone, address and city.", 400);
   const c = billingConfig();
   const db = createAdminClient();
-  const { plan, phone, address, city } = parsed.data;
-  // The amount always comes from the server's settings, never from the browser.
-  const amount = c.prices[plan];
-  if (!db || !c.storeId || !c.password || !amount) return fail("Payment is not set up yet.", 503);
+  const { planKey, plan, phone, address, city } = parsed.data;
+  if (!db || !c.storeId || !c.password || !c.usdToBdt) return fail("Payment is not set up yet.", 503);
+  // The price always comes from the plans table, never from the browser.
+  const { data: chosen } = await db.from("billing_plans").select("monthly_usd, yearly_usd").eq("key", planKey).eq("enabled", true).maybeSingle();
+  const usd = Number(plan === "yearly" ? chosen?.yearly_usd : chosen?.monthly_usd);
+  if (!(usd > 0)) return fail("This plan cannot be bought online.", 400);
+  const amount = Math.ceil(usd * c.usdToBdt);
   const email = (await (await createClient()).auth.getUser()).data.user?.email;
   if (!email) return fail("Your account has no email address.", 400);
 
   const tran = `NX${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`;
-  const saved = await db.from("billing_payments").insert({ tran_id: tran, workspace_id: session.workspaceId, plan, amount });
+  const saved = await db.from("billing_payments").insert({ tran_id: tran, workspace_id: session.workspaceId, plan, plan_key: planKey, price_usd: usd, amount });
   if (saved.error) return fail("The payment could not be started.", 500);
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin).replace(/\/+$/, "");
@@ -40,7 +43,7 @@ export async function POST(request: Request) {
       store_id: c.storeId, store_passwd: c.password, total_amount: amount.toFixed(2), currency: "BDT", tran_id: tran,
       success_url: `${back}?result=success`, fail_url: `${back}?result=failed`, cancel_url: `${back}?result=cancelled`, ipn_url: back,
       cus_name: email.split("@")[0], cus_email: email, cus_add1: address, cus_city: city, cus_country: "Bangladesh", cus_phone: phone,
-      shipping_method: "NO", product_name: `NexusAI ${plan} subscription`, product_category: "software", product_profile: "non-physical-goods",
+      shipping_method: "NO", product_name: `NexusAI ${planKey} ${plan}`, product_category: "software", product_profile: "non-physical-goods",
     }),
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);

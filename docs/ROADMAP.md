@@ -45,7 +45,7 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] More webhook events, replay and test button
 - [x] SSLCommerz subscription payment, monthly and yearly (untested with the gateway)
 - [x] Editable plans table, pricing page, daily and monthly AI credits (limits off until BILLING_ENFORCE=true; untested live)
-- [ ] Pay for a chosen plan through SSLCommerz (USD to BDT rate), yearly and monthly
+- [x] Pay for a chosen plan through SSLCommerz (USD to BDT rate), with proration on plan change (untested with the gateway)
 - [ ] Business limits (websites, customers, orders, storage) and feature entitlements
 - [ ] Per-operation and per-model credit rates, purchased credits, usage warnings
 - [ ] Revenue, cost and profit dashboard; custom plan inquiries (needs super admin)

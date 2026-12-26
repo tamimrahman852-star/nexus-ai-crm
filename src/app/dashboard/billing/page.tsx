@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getBrowserClient } from "@/lib/supabase/client";
 
-interface Setup { ready: boolean; live: boolean; prices: { monthly: number | null; yearly: number | null } }
+interface Setup { ready: boolean; live: boolean; usdToBdt: number | null }
+interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null }
 interface Payment { tran_id: string; plan: string; amount: number; status: string; method: string | null; created_at: string }
 const RESULTS: Record<string, string> = { success: "Payment received. Thank you.", failed: "The payment did not go through.", cancelled: "The payment was cancelled.", review: "The payment is being checked." };
 
@@ -21,12 +22,18 @@ export default function BillingPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [result, setResult] = useState("");
   const [busy, setBusy] = useState(false);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [planKey, setPlanKey] = useState("professional");
+  const [cycle, setCycle] = useState<"monthly" | "yearly">("monthly");
 
   useEffect(() => {
     const db = getBrowserClient();
     if (mode !== "user" || !db) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setResult(RESULTS[new URLSearchParams(window.location.search).get("result") ?? ""] ?? "");
+    const wanted = new URLSearchParams(window.location.search).get("plan");
+    if (wanted) setPlanKey(wanted);
+    void db.from("billing_plans").select("key, name, monthly_usd, yearly_usd").gt("monthly_usd", 0).order("position").then(({ data }) => setPlans(data ?? []));
     void fetch("/api/billing/start").then((r) => r.json()).then(setSetup);
     void db.from("billing_subscriptions").select("paid_until").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setUntil(data?.paid_until ?? null));
     void db.from("billing_payments").select("tran_id, plan, amount, status, method, created_at").eq("workspace_id", workspaceId).neq("status", "pending").order("created_at", { ascending: false }).limit(20).then(({ data }) => setPayments(data ?? []));
@@ -46,7 +53,8 @@ export default function BillingPage() {
   }
 
   if (mode !== "user") return <p className="text-sm text-muted-foreground">Billing needs a real account.</p>;
-  const plans = setup ? (["monthly", "yearly"] as const).filter((p) => setup.prices[p]) : [];
+  const chosen = plans.find((p) => p.key === planKey) ?? plans[0];
+  const usd = Number(cycle === "yearly" ? chosen?.yearly_usd : chosen?.monthly_usd);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
@@ -54,15 +62,21 @@ export default function BillingPage() {
       <CreditCard workspaceId={workspaceId} />
       {result && <p role="status" className="rounded-md border p-3 text-sm">{result}</p>}
       <p className="text-sm">{until && new Date(until) > new Date() ? `Your subscription runs until ${new Date(until).toLocaleDateString()}.` : "No active subscription."}</p>
-      {setup && (!setup.ready || !plans.length) && <p className="rounded-md border p-4 text-sm text-muted-foreground">Online payment is not set up yet.</p>}
-      {setup?.ready && plans.length > 0 && (
+      {setup && (!setup.ready || !setup.usdToBdt || !plans.length) && <p className="rounded-md border p-4 text-sm text-muted-foreground">Online payment is not set up yet.</p>}
+      {setup?.ready && setup.usdToBdt && chosen && (
         <Card>
           <CardHeader><CardTitle>Pay with SSLCommerz{!setup.live && " (test mode)"}</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={pay} className="space-y-2 text-sm">
-              <select name="plan" aria-label="Plan" className="block w-full rounded-md border bg-background p-2">
-                {plans.map((p) => <option key={p} value={p}>{p === "monthly" ? "Monthly" : "Yearly"}: BDT {setup.prices[p]}</option>)}
+              <select name="planKey" aria-label="Plan" className="block w-full rounded-md border bg-background p-2" value={chosen.key} onChange={(e) => setPlanKey(e.target.value)}>
+                {plans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
               </select>
+              <select name="plan" aria-label="Billing cycle" className="block w-full rounded-md border bg-background p-2" value={cycle} onChange={(e) => setCycle(e.target.value as "monthly" | "yearly")}>
+                <option value="monthly">Monthly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+              <p className="font-medium">${usd} = BDT {Math.ceil(usd * setup.usdToBdt).toLocaleString("en-US")}</p>
+              <p className="text-muted-foreground">Changing plan keeps the value of your unused time as extra days on the new plan.</p>
               <Input name="phone" required minLength={6} maxLength={20} inputMode="tel" placeholder="Phone number" />
               <Input name="address" required minLength={3} maxLength={100} placeholder="Address" />
               <Input name="city" required minLength={2} maxLength={50} placeholder="City" />

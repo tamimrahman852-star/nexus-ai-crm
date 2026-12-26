@@ -343,7 +343,7 @@ Uttor: `{"action": "reply" | "hide" | "approval" | "ignored", "reply": "..."}`.
 
 ### SSLCommerz billing
 
-Netlify-te din: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `BILLING_MONTHLY_BDT`, `BILLING_YEARLY_BDT`. Test-er jonno eto-i; live hole `SSLCOMMERZ_LIVE=true`. SSLCommerz merchant panel-e IPN URL din: `https://<site>/api/billing/return`.
+Netlify-te din: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `USD_TO_BDT` (1 dollar = koto taka). Test-er jonno eto-i; live hole `SSLCOMMERZ_LIVE=true`. SSLCommerz merchant panel-e IPN URL din: `https://<site>/api/billing/return`.
 
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
