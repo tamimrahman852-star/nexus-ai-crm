@@ -74,6 +74,7 @@ for (const sql of [
 ]) {
   try { await db.query(sql); failures.push(`B can write into A: ${sql.split("(")[0]}`); } catch { /* refused, as it should be */ }
 }
+try { await db.query("select public.apply_payment('x', 'x')"); failures.push("a signed-in user can mark payments as paid"); } catch { /* refused, as it should be */ }
 await db.exec("reset role");
 
 // The check is only meaningful if the owner does see the data.

@@ -341,6 +341,10 @@ Uttor: `{"action": "reply" | "hide" | "approval" | "ignored", "reply": "..."}`.
 
 **Shopify:** dev.shopify.com-e app banan (store-er eki organization-e), scope `read_products,read_customers,read_orders`, store-e install korun, Client ID ar Secret Integrations page-e din.
 
+### SSLCommerz billing
+
+Netlify-te din: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `BILLING_MONTHLY_BDT`, `BILLING_YEARLY_BDT`. Test-er jonno eto-i; live hole `SSLCOMMERZ_LIVE=true`. SSLCommerz merchant panel-e IPN URL din: `https://<site>/api/billing/return`.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

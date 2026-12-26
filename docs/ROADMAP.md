@@ -43,7 +43,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] API write scopes, full documentation, shared rate limits, usage history
 - [x] Signed outbound webhooks (order, review, ticket created) with retries (untested live)
 - [ ] More webhook events, replay and test button
-- [ ] Plans, usage quotas, billing (needs a payment provider)
+- [x] SSLCommerz subscription payment, monthly and yearly (untested with the gateway)
+- [ ] Plan limits and quotas, refund policy page, auto reminders before expiry
 - [ ] Invoices, quotations, payments, expenses
 - [ ] Roles and permissions, grouped navigation, UI polish
 - [ ] Super admin panel (owner asked to skip for now)
