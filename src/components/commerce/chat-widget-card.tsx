@@ -27,7 +27,7 @@ export function ChatWidgetCard({ workspaceId }: { workspaceId: string }) {
     await load();
   }
 
-  const code = widget && `<iframe src="${window.location.origin}/chat/${widget.public_id}" title="Chat" style="position:fixed;bottom:16px;right:16px;width:340px;max-width:calc(100vw - 32px);height:460px;border:1px solid #ccc;border-radius:12px;background:#fff;z-index:9999"></iframe>`;
+  const code = widget && `<script src="${window.location.origin}/chat-widget.js" data-chat="${widget.public_id}" defer></script>`;
 
   return (
     <Card>

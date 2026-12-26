@@ -17,7 +17,7 @@ const TRIGGERS = {
   message_received: { label: "A message or comment arrives", number: "", text: "Contains word (optional)" },
 };
 type Trigger = keyof typeof TRIGGERS;
-const ACTIONS = { notify: "Notify owners and admins", ticket: "Open a support ticket" };
+const ACTIONS = { notify: "Notify owners and admins", ticket: "Open a support ticket", urgent_ticket: "Open an urgent ticket", webhook: "Call my webhooks" };
 interface Rule { id: string; name: string; trigger: Trigger; number_value: number | null; text_value: string; action: keyof typeof ACTIONS; active: boolean; runs: number }
 
 export default function WorkflowsPage() {

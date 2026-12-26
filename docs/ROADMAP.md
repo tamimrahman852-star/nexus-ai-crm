@@ -36,7 +36,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Analytics: filters, comparisons, CSV/Excel/PDF export, scheduled reports, AI performance
 - [ ] Business copilot on commerce data
 - [x] Store workflows: order, review, stock and message rules with notify or ticket actions (untested live)
-- [ ] Visual builder with branches, delays, more actions
+- [x] Collapsible chat button; urgent-ticket and webhook workflow actions (untested live)
+- [ ] Visual builder with branches and delays
 - [ ] Integration hub: Shopify, custom REST API, tracking SDK/script, mobile SDK, CSV import, OAuth, WooCommerce plugin
 - [x] Read-only API keys, short in-app docs, per-instance rate limit (untested live)
 - [ ] API write scopes, full documentation, shared rate limits, usage history
