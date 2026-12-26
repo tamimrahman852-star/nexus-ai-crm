@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, Fragment } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -25,6 +25,12 @@ import {
   Sparkles,
   Store,
   Workflow,
+  Boxes,
+  ChartColumn,
+  Code,
+  Inbox,
+  Receipt,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -57,26 +63,36 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/assistant", label: "Assistant", icon: Bot },
   { href: "/dashboard/today", label: "Today", icon: Sparkles },
+  { href: "/dashboard/assistant", label: "Assistant", icon: Bot },
   { href: "/dashboard/pipeline", label: "Pipeline", icon: Columns3 },
   { href: "/dashboard/tasks", label: "Tasks", icon: CheckSquare },
-  { href: "/dashboard/team", label: "Team", icon: Users },
   { href: "/dashboard/business", label: "Business", icon: Store },
-  { href: "/dashboard/reviews", label: "Reviews", icon: MessageSquare },
-  { href: "/dashboard/autopilot", label: "Autopilot", icon: Bell },
-  { href: "/dashboard/tickets", label: "Tickets", icon: LifeBuoy },
-  { href: "/dashboard/invoices", label: "Invoices", icon: Columns3 },
-  { href: "/dashboard/finance", label: "Finance", icon: Columns3 },
+  { href: "/dashboard/inventory", label: "Inventory", icon: Boxes },
   { href: "/dashboard/insights", label: "Insights", icon: Users },
-  { href: "/dashboard/developer", label: "API", icon: Plug },
-  { href: "/dashboard/reports", label: "Reports", icon: Columns3 },
-  { href: "/dashboard/inventory", label: "Inventory", icon: Store },
+  { href: "/dashboard/inbox", label: "Inbox", icon: Inbox },
+  { href: "/dashboard/reviews", label: "Reviews", icon: MessageSquare },
+  { href: "/dashboard/tickets", label: "Tickets", icon: LifeBuoy },
+  { href: "/dashboard/invoices", label: "Invoices", icon: Receipt },
+  { href: "/dashboard/finance", label: "Finance", icon: Wallet },
+  { href: "/dashboard/reports", label: "Reports", icon: ChartColumn },
+  { href: "/dashboard/autopilot", label: "Autopilot", icon: Bell },
   { href: "/dashboard/workflows", label: "Workflows", icon: Workflow },
-  { href: "/dashboard/inbox", label: "Inbox", icon: MessageSquare },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/automations", label: "Automations", icon: Workflow },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
+  { href: "/dashboard/developer", label: "API", icon: Code },
+  { href: "/dashboard/team", label: "Team", icon: Users },
 ];
+
+/** Sidebar headings, shown above the first link of each section. */
+const SECTIONS: Record<string, string> = {
+  "/dashboard": "Overview",
+  "/dashboard/pipeline": "Sales",
+  "/dashboard/inbox": "Customers",
+  "/dashboard/invoices": "Money",
+  "/dashboard/autopilot": "Automation",
+  "/dashboard/integrations": "Settings",
+};
 
 interface Workspace {
   id: string;
@@ -167,12 +183,19 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, on
         </DropdownMenu>
       </div>
 
-      <nav className="flex-1 space-y-1 p-2" aria-label="Dashboard">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2" aria-label="Dashboard">
         {NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item);
+          const section = SECTIONS[item.href];
           return (
+            <Fragment key={item.href}>
+              {section &&
+                (collapsed ? (
+                  <hr className="mx-2 my-2 first:hidden" />
+                ) : (
+                  <p className="px-2.5 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground first:pt-1">{section}</p>
+                ))}
             <Link
-              key={item.href}
               href={item.href}
               onClick={onNavigate}
               title={collapsed ? item.label : undefined}
@@ -198,6 +221,7 @@ function SidebarContent({ collapsed, pathname, workspace, workspaces, badges, on
                   </span>
                 ))}
             </Link>
+            </Fragment>
           );
         })}
       </nav>
