@@ -27,7 +27,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Support tickets, SLA, notifications and preferences
 - [x] Inventory: reorder levels, restock suggestions, suppliers, stock updates, change history (untested live)
 - [x] Warehouses: stock per warehouse and transfers (untested live)
-- [ ] Purchase orders, variant stock
+- [x] Purchase orders with receiving into a warehouse and cost as expense (untested live)
+- [ ] Multi-product purchase orders, variant stock
 - [x] Customer 360 basics: orders, spend, segments, history (untested live)
 - [ ] Customer churn and lifetime value predictions, data export and deletion requests
 - [x] Product intelligence basics: sales, reviews, complaints, stock estimate (untested live)
