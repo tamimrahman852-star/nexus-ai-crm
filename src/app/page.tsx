@@ -179,6 +179,7 @@ export default function LandingPage() {
           <p>NexusAI CRM is a portfolio project built with Next.js, Supabase, and Tailwind CSS.</p>
           <p>Demo data is fictional.</p>
           <p className="flex gap-4">
+            <Link href="/pricing" className="hover:underline">Pricing</Link>
             <Link href="/privacy" className="hover:underline">Privacy</Link>
             <Link href="/terms" className="hover:underline">Terms</Link>
           </p>

@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 
 import { completeJson } from "@/lib/ai/engine";
+import { withWorkspace } from "@/lib/ai/usage";
 import { emailAlert, openTicket } from "@/lib/commerce/alerts";
 import { buildPrompt, decide, verdictSchema } from "@/lib/commerce/moderation";
 import { storePost, woo } from "@/lib/commerce/woo-client";
@@ -46,7 +47,9 @@ export async function publishReply(db: Db, ws: string, reviewId: string, body: s
 }
 
 /** Handles a few new reviews and orders for one workspace. Returns true when there may be more. */
-export async function runAutopilot(db: Db, ws: string): Promise<boolean> {
+export const runAutopilot = (db: Db, ws: string) => withWorkspace(ws, () => run(db, ws));
+
+async function run(db: Db, ws: string): Promise<boolean> {
   const { data: s } = await db.from("moderation_settings").select("*").eq("workspace_id", ws).maybeSingle();
   if (!s?.autopilot || !s.autopilot_since) return false;
 

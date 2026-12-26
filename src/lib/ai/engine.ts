@@ -4,7 +4,7 @@ import { emailResultSchema, scoreResultSchema } from "@/lib/ai/schemas";
 import { mockEmail, mockScore } from "@/lib/ai/mock-engine";
 import type { AiAnalyzeRequest, AiAnalyzeResponse, EmailTone } from "@/types/crm";
 import { fetchWithRetry } from "./retry";
-import { recordUsage } from "./usage";
+import { recordUsage, reserveCredit } from "./usage";
 
 type Provider = "gemini" | "openai" | "mock";
 
@@ -121,6 +121,7 @@ async function runModel<T extends z.ZodType>(provider: Exclude<Provider, "mock">
   const tokens: Tokens = { input: 0, output: 0 };
   const started = Date.now();
   let ok = false;
+  await reserveCredit();
   try {
     const raw = provider === "gemini" ? await callGemini(prompt, tokens) : await callOpenAI(prompt, tokens);
     const value = schema.parse(raw);

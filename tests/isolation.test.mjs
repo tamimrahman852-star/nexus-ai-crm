@@ -75,7 +75,12 @@ for (const sql of [
   try { await db.query(sql); failures.push(`B can write into A: ${sql.split("(")[0]}`); } catch { /* refused, as it should be */ }
 }
 try { await db.query("select public.apply_payment('x', 'x')"); failures.push("a signed-in user can mark payments as paid"); } catch { /* refused, as it should be */ }
+try { await db.query(`select public.consume_credits('${wa}', -5, false)`); failures.push("a signed-in user can change AI credits"); } catch { /* refused */ }
 await db.exec("reset role");
+
+// Credit limits: the Free plan stops after 10 in a day.
+for (let i = 0; i < 10; i++) await db.query(`select public.consume_credits('${wa}', 1, true)`);
+if ((await db.query(`select public.consume_credits('${wa}', 1, true) as ok`)).rows[0].ok) failures.push("the daily credit limit is not enforced");
 
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);

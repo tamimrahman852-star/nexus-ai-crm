@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { z } from "zod";
 
 import { completeJson } from "@/lib/ai/engine";
+import { withWorkspace } from "@/lib/ai/usage";
 import { openTicket } from "@/lib/commerce/alerts";
 import { notify } from "@/lib/commerce/autopilot";
 import { buildPrompt, decide, verdictSchema } from "@/lib/commerce/moderation";
@@ -42,7 +43,9 @@ export async function sendReply(db: Db, ws: string, item: Omit<Incoming, "messag
 }
 
 /** Decides what to do with one new comment or message and tells the admins. */
-export async function handleIncoming(db: Db, ws: string, item: Incoming): Promise<{ action: "ignored" | "hide" | "reply" | "approval"; reply?: string }> {
+export const handleIncoming = (db: Db, ws: string, item: Incoming) => withWorkspace(ws, () => handle(db, ws, item));
+
+async function handle(db: Db, ws: string, item: Incoming): Promise<{ action: "ignored" | "hide" | "reply" | "approval"; reply?: string }> {
   const { data: s } = await db.from("moderation_settings").select("*").eq("workspace_id", ws).maybeSingle();
   if (!s?.autopilot) return { action: "ignored" };
   // The insert claims the item, so a repeated delivery does nothing.

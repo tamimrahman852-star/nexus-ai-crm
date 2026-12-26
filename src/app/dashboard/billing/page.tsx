@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
+import { CreditCard } from "@/components/commerce/credit-card";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,6 +51,7 @@ export default function BillingPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
+      <CreditCard workspaceId={workspaceId} />
       {result && <p role="status" className="rounded-md border p-3 text-sm">{result}</p>}
       <p className="text-sm">{until && new Date(until) > new Date() ? `Your subscription runs until ${new Date(until).toLocaleDateString()}.` : "No active subscription."}</p>
       {setup && (!setup.ready || !plans.length) && <p className="rounded-md border p-4 text-sm text-muted-foreground">Online payment is not set up yet.</p>}
