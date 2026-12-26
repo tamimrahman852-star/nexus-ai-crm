@@ -345,6 +345,10 @@ Uttor: `{"action": "reply" | "hide" | "approval" | "ignored", "reply": "..."}`.
 
 Netlify-te din: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `USD_TO_BDT` (1 dollar = koto taka). Test-er jonno eto-i; live hole `SSLCOMMERZ_LIVE=true`. SSLCommerz merchant panel-e IPN URL din: `https://<site>/api/billing/return`.
 
+### Platform admin
+
+Netlify-te `PLATFORM_ADMIN_EMAIL` din, oi email diye login kore `/dashboard/admin` khulun. Link sidebar-e nei.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

@@ -1,0 +1,112 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
+interface Data { summary: Record<string, number>; plans: Plan[]; ai_usd: number | null; fee_usd: number; fee_percent: number }
+const today = () => new Date().toISOString().slice(0, 10);
+const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const FIELDS = [["monthly_usd", "Month $"], ["yearly_usd", "Year $"], ["daily_credits", "Credits/day"], ["monthly_credits", "Credits/month"]] as const;
+
+export default function AdminPage() {
+  const [from, setFrom] = useState(`${today().slice(0, 7)}-01`);
+  const [to, setTo] = useState(today());
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    const response = await fetch(`/api/admin?from=${from}&to=${to}`).catch(() => null);
+    const body = await response?.json().catch(() => null);
+    if (response?.ok) setData(body);
+    setError(response?.ok ? "" : (body?.error ?? "Could not be loaded."));
+  }, [from, to]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  async function send(body: object) {
+    const response = await fetch("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (response?.ok) toast.success("Saved");
+    else toast.error((await response?.json().catch(() => null))?.error ?? "Not saved.");
+    await load();
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>, build: (form: Record<string, string>) => object) {
+    event.preventDefault();
+    void send(build(Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>));
+  }
+
+  if (error) return <p className="text-sm text-muted-foreground">{error}</p>;
+  if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  const s = data.summary;
+  const profit = s.revenue_usd - data.fee_usd - (data.ai_usd ?? 0) - s.expenses_usd;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <h1 className="text-2xl font-semibold tracking-tight">Platform revenue and profit</h1>
+      <div className="flex flex-wrap gap-2">
+        <Input type="date" className="w-auto" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+        <Input type="date" className="w-auto" aria-label="To" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
+      </div>
+      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        {([["Money received", usd(s.revenue_usd)], [`Payment fee (est. ${data.fee_percent}%)`, usd(data.fee_usd)], ["AI cost (est.)", data.ai_usd == null ? "Set AI prices" : usd(data.ai_usd)], ["Recorded expenses", usd(s.expenses_usd)], [data.ai_usd == null ? "Profit before AI cost" : "Estimated profit", usd(profit)], ["Monthly recurring", usd(s.mrr_usd)], ["Paid workspaces", `${s.paid_workspaces} of ${s.workspaces}`], ["Payments", s.payments]] as const).map(([label, value]) => (
+          <div key={label} className="rounded-md border p-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-lg font-semibold break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-sm text-muted-foreground">Yearly payments count in full on the day received; monthly recurring spreads them. Taxes and refunds are not included unless you record them as expenses.</p>
+
+      <Card>
+        <CardHeader><CardTitle>Add an expense (hosting, database, email)</CardTitle></CardHeader>
+        <CardContent>
+          <form className="grid gap-2 sm:grid-cols-4" onSubmit={(e) => submit(e, (f) => ({ action: "expense", spent_on: f.spent_on, category: f.category, amount_usd: Number(f.amount) }))}>
+            <Input name="spent_on" type="date" required defaultValue={today()} aria-label="Date" />
+            <Input name="category" required maxLength={60} placeholder="Category" />
+            <Input name="amount" type="number" required min="0.01" step="0.01" placeholder="USD" />
+            <Button type="submit">Add</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Give a plan to a user</CardTitle></CardHeader>
+        <CardContent>
+          <form className="grid gap-2 sm:grid-cols-4" onSubmit={(e) => submit(e, (f) => ({ action: "grant", email: f.email, plan: f.plan, days: Number(f.days) }))}>
+            <Input name="email" type="email" required placeholder="User email" />
+            <select name="plan" aria-label="Plan" className="rounded-md border bg-background p-2 text-sm">{data.plans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select>
+            <Input name="days" type="number" required min={1} max={3650} defaultValue={30} aria-label="Days" />
+            <Button type="submit">Give</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Plans</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p className="text-muted-foreground">Empty means custom. Price changes apply to new payments.</p>
+          {data.plans.map((p) => (
+            <form key={p.key + JSON.stringify(p)} className="space-y-2 rounded-md border p-3" onSubmit={(e) => submit(e, (f) => ({ action: "plan", key: p.key, enabled: f.enabled === "on", ...Object.fromEntries(FIELDS.map(([name]) => [name, f[name] === "" ? null : Number(f[name])])) }))}>
+              <p className="font-medium">{p.name}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {FIELDS.map(([name, label]) => <label key={name} className="block">{label}<Input name={name} type="number" min={0} step={name.endsWith("usd") ? "0.01" : "1"} defaultValue={p[name] ?? ""} /></label>)}
+              </div>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={p.enabled} />Available</label>
+                <Button size="sm" type="submit">Save</Button>
+              </div>
+            </form>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

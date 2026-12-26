@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const optional = z.number().min(0).max(100_000_000).nullable();
+const input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("expense"), spent_on: day, category: z.string().trim().min(1).max(60), amount_usd: z.number().positive().max(10_000_000) }),
+  z.object({ action: z.literal("grant"), email: z.string().email(), plan: z.string().max(40), days: z.number().int().min(1).max(3650) }),
+  z.object({ action: z.literal("plan"), key: z.string().max(40), monthly_usd: optional, yearly_usd: optional, daily_credits: optional, monthly_credits: optional, enabled: z.boolean() }),
+]);
+
+/** Only the confirmed account named in PLATFORM_ADMIN_EMAIL gets through. */
+async function adminDb() {
+  const allowed = process.env.PLATFORM_ADMIN_EMAIL?.trim().toLowerCase();
+  if (!allowed) return null;
+  const user = (await (await createClient()).auth.getUser()).data.user;
+  if (!user?.email_confirmed_at || user.email?.toLowerCase() !== allowed) return null;
+  return createAdminClient();
+}
+
+export async function GET(request: Request) {
+  const db = await adminDb();
+  if (!db) return fail("This page is for the platform owner.", 403);
+  const query = new URL(request.url).searchParams;
+  const range = z.object({ from: day, to: day }).safeParse({ from: query.get("from"), to: query.get("to") });
+  if (!range.success) return fail("Choose a date range.", 400);
+  const [summary, plans] = await Promise.all([
+    db.rpc("platform_summary", { p_from: range.data.from, p_to: range.data.to }),
+    db.from("billing_plans").select("key, name, monthly_usd, yearly_usd, daily_credits, monthly_credits, enabled").order("position"),
+  ]);
+  if (summary.error || plans.error) return fail("Could not be loaded.", 500);
+  const s = summary.data as Record<string, number>;
+  const inputPrice = Number(process.env.NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK);
+  const outputPrice = Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK);
+  const ai = inputPrice > 0 && outputPrice > 0 ? (s.input_tokens * inputPrice + s.output_tokens * outputPrice) / 1_000_000 : null;
+  const feePercent = Number(process.env.PAYMENT_FEE_PERCENT || 5);
+  return NextResponse.json({ summary: s, plans: plans.data, ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
+}
+
+export async function POST(request: Request) {
+  const db = await adminDb();
+  if (!db) return fail("This page is for the platform owner.", 403);
+  const parsed = input.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return fail("Check the values.", 400);
+  const data = parsed.data;
+  if (data.action === "grant") {
+    const { data: done, error } = await db.rpc("grant_plan", { p_email: data.email, p_plan: data.plan, p_days: data.days });
+    return error || !done ? fail("No account with that email, or the plan was not given.", 400) : NextResponse.json({});
+  }
+  if (data.action === "expense") {
+    const { spent_on, category, amount_usd } = data;
+    const { error } = await db.from("platform_expenses").insert({ spent_on, category, amount_usd });
+    return error ? fail("Not saved.", 500) : NextResponse.json({});
+  }
+  const { key, monthly_usd, yearly_usd, daily_credits, monthly_credits, enabled } = data;
+  const { error } = await db.from("billing_plans").update({ monthly_usd, yearly_usd, daily_credits, monthly_credits, enabled }).eq("key", key);
+  return error ? fail("Not saved. Credits must be whole numbers.", 500) : NextResponse.json({});
+}

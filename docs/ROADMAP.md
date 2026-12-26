@@ -48,7 +48,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Pay for a chosen plan through SSLCommerz (USD to BDT rate), with proration on plan change (untested with the gateway)
 - [ ] Business limits (websites, customers, orders, storage) and feature entitlements
 - [ ] Per-operation and per-model credit rates, purchased credits, usage warnings
-- [ ] Revenue, cost and profit dashboard; custom plan inquiries (needs super admin)
+- [x] Platform owner page: revenue, estimated cost and profit, expenses, plan editing, giving plans (untested live)
+- [ ] Custom plan inquiry form and quotations, budgets and AI kill switch
 - [ ] Refund policy page, reminders before expiry
 - [ ] Invoices, quotations, payments, expenses
 - [ ] Roles and permissions, grouped navigation, UI polish

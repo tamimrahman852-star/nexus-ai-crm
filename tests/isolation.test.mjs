@@ -76,6 +76,9 @@ for (const sql of [
 }
 try { await db.query("select public.apply_payment('x', 'x')"); failures.push("a signed-in user can mark payments as paid"); } catch { /* refused, as it should be */ }
 try { await db.query(`select public.consume_credits('${wa}', -5, false)`); failures.push("a signed-in user can change AI credits"); } catch { /* refused */ }
+for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses"]) {
+  try { await db.query(sql); failures.push(`a signed-in user can use: ${sql}`); } catch { /* refused */ }
+}
 await db.exec("reset role");
 
 // Credit limits: the Free plan stops after 10 in a day.
