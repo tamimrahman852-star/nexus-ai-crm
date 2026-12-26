@@ -39,6 +39,31 @@ export default function ReportsPage() {
     return () => { stale = true; };
   }, [mode, workspaceId, from, to, store, country]);
 
+  /** One sheet per section, with real number cells so Excel can add them up. */
+  async function exportExcel() {
+    try {
+      // Loaded only when asked for, to keep the page small.
+      const { default: writeXlsxFile } = await import("write-excel-file/browser");
+      const sheets = SECTIONS.map(([key, title]) => ({
+        sheet: title,
+        columns: [{ width: 36 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 14 }],
+        data: [
+          ["Name", "Currency", "Orders", "Units", "Revenue"].map((value) => ({ value, fontWeight: "bold" as const })),
+          ...(rows ?? []).filter((r) => r.dimension === key).map((r) => [
+            { value: r.label, type: String },
+            { value: r.currency, type: String },
+            { value: Number(r.orders), type: Number },
+            r.units == null ? null : { value: Number(r.units), type: Number },
+            { value: Number(r.revenue), type: Number, format: "#,##0.00" },
+          ]),
+        ],
+      }));
+      await writeXlsxFile(sheets).toFile(`sales-${from}-${to}.xlsx`);
+    } catch {
+      toast.error("The Excel file could not be made.");
+    }
+  }
+
   if (mode !== "user") return <p className="text-sm text-muted-foreground">Reports need a real account with a connected store.</p>;
 
   return (
@@ -55,8 +80,9 @@ export default function ReportsPage() {
         </select>
         <Input className="w-40" maxLength={2} placeholder="Country (BD)" aria-label="Country code" value={country} onChange={(e) => setCountry(e.target.value)} />
       </div>
-      <div className="flex gap-2">
-        <Button size="sm" variant="outline" disabled={!rows?.length} onClick={() => downloadCsv(`sales-${from}-${to}`, ["section", "name", "currency", "orders", "units", "revenue"], (rows ?? []).map((r) => [r.dimension, r.label, r.currency, Number(r.orders), r.units == null ? "" : Number(r.units), Number(r.revenue)]))}>CSV (opens in Excel)</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={!rows?.length} onClick={() => downloadCsv(`sales-${from}-${to}`, ["section", "name", "currency", "orders", "units", "revenue"], (rows ?? []).map((r) => [r.dimension, r.label, r.currency, Number(r.orders), r.units == null ? "" : Number(r.units), Number(r.revenue)]))}>CSV</Button>
+        <Button size="sm" variant="outline" disabled={!rows?.length} onClick={() => void exportExcel()}>Excel (.xlsx)</Button>
         <Button size="sm" variant="outline" disabled={!rows?.length} onClick={() => window.print()}>Print or save as PDF</Button>
       </div>
       <div id="report" className="space-y-4 text-sm">
