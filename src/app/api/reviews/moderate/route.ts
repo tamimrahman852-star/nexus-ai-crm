@@ -29,7 +29,7 @@ export async function POST() {
       // Identical text elsewhere in the workspace always goes to a person.
       const copies = review.content.length > 20 ? await db.from("reviews").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("content", review.content).neq("id", review.id) : null;
       const duplicate = (copies?.count ?? 0) > 0;
-      const result = await completeJson(buildPrompt(review.content, review.rating, review.verified_purchase), verdictSchema);
+      const result = await completeJson(buildPrompt(review.content, review.rating, review.verified_purchase), verdictSchema, { small: true });
       if (!result) break;
       const v = result.value;
       const outcome = decide(v, review.rating, settings?.auto_quarantine ?? false, Number(settings?.threshold ?? 0.9));

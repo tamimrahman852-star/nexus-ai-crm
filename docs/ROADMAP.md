@@ -84,3 +84,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Refund recording that takes back plan time, credits or add-on (untested live)
 - [x] Developer API subscription plans with monthly request quota (quota off until plan limits are on; untested live)
 - [x] Platform page: daily revenue and cost chart, plan distribution, CSV (untested live)
+- [x] Routine AI tasks can use a cheaper model (cost estimate still uses one price)
+- [ ] Per-model prices, provider fallback, response caching

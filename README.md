@@ -349,6 +349,8 @@ Netlify-te din: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, `USD_TO_BDT`
 
 Netlify-te `PLATFORM_ADMIN_EMAIL` din, oi email diye login kore `/dashboard/admin` khulun. Link sidebar-e nei.
 
+AI khoroch komate chaile `GEMINI_SMALL_MODEL` (ba `OPENAI_SMALL_MODEL`) e ekta sosta model-er nam din. Spam/review classification ar chhoto reply oi model-e jabe.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.

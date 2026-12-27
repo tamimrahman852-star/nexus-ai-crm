@@ -55,7 +55,7 @@ async function handle(db: Db, ws: string, item: Incoming): Promise<{ action: "ig
   const excerpt = `"${item.message.slice(0, 80)}"`;
   const set = (change: object) => db.from("social_comments").update(change).eq("comment_id", item.id);
   try {
-    const verdict = await completeJson(buildPrompt(item.message, null, null), verdictSchema);
+    const verdict = await completeJson(buildPrompt(item.message, null, null), verdictSchema, { small: true });
     if (!verdict) throw new Error("AI is not set up.");
     const v = verdict.value;
     await openTicket(db, ws, `${item.kind}:${item.id}`, v.label, item.message);
@@ -77,6 +77,7 @@ async function handle(db: Db, ws: string, item: Incoming): Promise<{ action: "ig
         JSON.stringify({ business_information: s.business_info, message: item.message.slice(0, 2000) }),
       ].join("\n"),
       z.object({ reply: z.string().min(1).max(800), needs_human: z.boolean() }),
+      { small: true },
     );
     if (!answer) throw new Error("AI is not set up.");
     const { reply, needs_human } = answer.value;

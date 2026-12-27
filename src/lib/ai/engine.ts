@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { emailResultSchema, scoreResultSchema } from "@/lib/ai/schemas";
 import { mockEmail, mockScore } from "@/lib/ai/mock-engine";
 import type { AiAnalyzeRequest, AiAnalyzeResponse, EmailTone } from "@/types/crm";
+import { modelFor } from "./models";
 import { fetchWithRetry } from "./retry";
 import { recordUsage, reserveCredit } from "./usage";
 
@@ -67,8 +68,7 @@ function parseJson(raw: string): unknown {
 
 type Tokens = { input: number; output: number };
 
-async function callGemini(prompt: string, tokens: Tokens): Promise<unknown> {
-  const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+async function callGemini(prompt: string, tokens: Tokens, model: string): Promise<unknown> {
   const response = await fetchWithRetry(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -92,12 +92,12 @@ async function callGemini(prompt: string, tokens: Tokens): Promise<unknown> {
   return parseJson(text);
 }
 
-async function callOpenAI(prompt: string, tokens: Tokens): Promise<unknown> {
+async function callOpenAI(prompt: string, tokens: Tokens, model: string): Promise<unknown> {
   const response = await fetchWithRetry("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.OPENAI_API_KEY ?? ""}` },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+      model,
       temperature: 0.4,
       response_format: { type: "json_object" },
       messages: [
@@ -117,18 +117,18 @@ async function callOpenAI(prompt: string, tokens: Tokens): Promise<unknown> {
   return parseJson(text);
 }
 
-async function runModel<T extends z.ZodType>(provider: Exclude<Provider, "mock">, prompt: string, schema: T): Promise<z.infer<T>> {
+async function runModel<T extends z.ZodType>(provider: Exclude<Provider, "mock">, prompt: string, schema: T, small = false): Promise<z.infer<T>> {
+  const model = modelFor(provider, small);
   const tokens: Tokens = { input: 0, output: 0 };
   const started = Date.now();
   let ok = false;
   await reserveCredit();
   try {
-    const raw = provider === "gemini" ? await callGemini(prompt, tokens) : await callOpenAI(prompt, tokens);
+    const raw = provider === "gemini" ? await callGemini(prompt, tokens, model) : await callOpenAI(prompt, tokens, model);
     const value = schema.parse(raw);
     ok = true;
     return value;
   } finally {
-    const model = provider === "gemini" ? (process.env.GEMINI_MODEL ?? "gemini-2.5-flash") : (process.env.OPENAI_MODEL ?? "gpt-4o-mini");
     await recordUsage({ provider, model, input_tokens: tokens.input, output_tokens: tokens.output, duration_ms: Date.now() - started, ok });
   }
 }
@@ -166,8 +166,8 @@ export async function analyze(request: AiAnalyzeRequest): Promise<AiAnalyzeRespo
  * Asks the configured model for JSON that matches a schema. Returns null when no provider is configured,
  * and throws when the provider fails or answers with something that does not match, so callers choose their own fallback.
  */
-export async function completeJson<T extends z.ZodType>(prompt: string, schema: T): Promise<{ provider: Exclude<Provider, "mock">; value: z.infer<T> } | null> {
+export async function completeJson<T extends z.ZodType>(prompt: string, schema: T, options: { small?: boolean } = {}): Promise<{ provider: Exclude<Provider, "mock">; value: z.infer<T> } | null> {
   const provider = resolveProvider();
   if (provider === "mock") return null;
-  return { provider, value: await runModel(provider, prompt, schema) };
+  return { provider, value: await runModel(provider, prompt, schema, options.small) };
 }
