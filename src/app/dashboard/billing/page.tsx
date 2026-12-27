@@ -27,6 +27,7 @@ export default function BillingPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planKey, setPlanKey] = useState("professional");
   const [packs, setPacks] = useState<{ credits: number; price_usd: number }[]>([]);
+  const [devPlans, setDevPlans] = useState<{ key: string; name: string; monthly_usd: number; yearly_usd: number; monthly_requests: number }[]>([]);
   const [addons, setAddons] = useState<{ kind: string; price_usd: number }[]>([]);
   const [wallet, setWallet] = useState(0);
   const [cycle, setCycle] = useState<"monthly" | "yearly">("monthly");
@@ -40,12 +41,13 @@ export default function BillingPage() {
     if (wanted) setPlanKey(wanted);
     void db.from("billing_plans").select("key, name, monthly_usd, yearly_usd").gt("monthly_usd", 0).order("position").then(({ data }) => setPlans(data ?? []));
     void db.from("credit_packs").select("credits, price_usd").order("credits").then(({ data }) => setPacks(data ?? []));
+    void db.from("developer_plans").select("key, name, monthly_usd, yearly_usd, monthly_requests").gt("monthly_usd", 0).order("position").then(({ data }) => setDevPlans(data ?? []));
     void db.from("addons").select("kind, price_usd").order("kind").then(({ data }) => setAddons(data ?? []));
     void db.from("credit_wallets").select("balance").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setWallet(data?.balance ?? 0));
     void db.auth.getUser().then(({ data }) => setBilledTo(data.user?.email ?? ""));
     void fetch("/api/billing/start").then((r) => r.json()).then(setSetup);
     void db.from("billing_subscriptions").select("paid_until").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setUntil(data?.paid_until ?? null));
-    void db.from("billing_payments").select("tran_id, plan, plan_key, credits, addon, quantity, amount, status, method, list_usd, price_usd, discount_code, created_at, paid_at").eq("workspace_id", workspaceId).neq("status", "pending").order("created_at", { ascending: false }).limit(20).then(({ data }) => setPayments(data ?? []));
+    void db.from("billing_payments").select("tran_id, plan, plan_key, credits, addon, quantity, dev_plan, dev_cycle, amount, status, method, list_usd, price_usd, discount_code, created_at, paid_at").eq("workspace_id", workspaceId).neq("status", "pending").order("created_at", { ascending: false }).limit(20).then(({ data }) => setPayments(data ?? []));
   }, [mode, workspaceId]);
 
   async function pay(event: FormEvent<HTMLFormElement>) {
@@ -130,6 +132,24 @@ export default function BillingPage() {
               <Input name="city" required minLength={2} maxLength={50} placeholder="City" />
               <p className="text-muted-foreground">It does not renew by itself.</p>
               <Button type="submit" disabled={busy}>Buy add-on</Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+      {setup?.ready && setup.usdToBdt && devPlans.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Developer API plan</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={pay} className="space-y-2 text-sm">
+              <select name="devPlan" aria-label="Developer plan" className="block w-full rounded-md border bg-background p-2">
+                {devPlans.map((d) => <option key={d.key} value={d.key}>{d.name}: ${Number(d.monthly_usd)}/month or ${Number(d.yearly_usd)}/year, {d.monthly_requests.toLocaleString("en-US")} requests a month</option>)}
+              </select>
+              <select name="plan" aria-label="Billing cycle" className="block w-full rounded-md border bg-background p-2"><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
+              <Input name="code" maxLength={30} placeholder="Discount code (optional)" aria-label="Discount code" />
+              <Input name="phone" required minLength={6} maxLength={20} inputMode="tel" placeholder="Phone number" />
+              <Input name="address" required minLength={3} maxLength={100} placeholder="Address" />
+              <Input name="city" required minLength={2} maxLength={50} placeholder="City" />
+              <Button type="submit" disabled={busy}>Buy API plan</Button>
             </form>
           </CardContent>
         </Card>

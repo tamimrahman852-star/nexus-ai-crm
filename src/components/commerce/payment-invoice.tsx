@@ -3,12 +3,12 @@
 import { Button } from "@/components/ui/button";
 
 export interface Payment {
-  tran_id: string; plan: string; plan_key: string | null; credits: number | null; addon: string | null; quantity: number | null; amount: number; status: string; method: string | null;
+  tran_id: string; plan: string; plan_key: string | null; credits: number | null; addon: string | null; quantity: number | null; dev_plan: string | null; dev_cycle: string | null; amount: number; status: string; method: string | null;
   list_usd: number | null; price_usd: number | null; discount_code: string | null; created_at: string; paid_at: string | null;
 }
 
 export const itemName = (p: Payment) =>
-  p.plan === "addon" ? `${p.quantity} extra ${p.addon === "members" ? "team member" : "integration"} for one month` : p.plan === "credits" ? `${Number(p.credits).toLocaleString("en-US")} AI credits` : `${(p.plan_key ?? "subscription").replace(/_/g, " ")} plan, ${p.plan}`;
+  p.plan === "developer" ? `${(p.dev_plan ?? "").replace("dev_", "developer ")} API plan, ${p.dev_cycle}` : p.plan === "addon" ? `${p.quantity} extra ${p.addon === "members" ? "team member" : "integration"} for one month` : p.plan === "credits" ? `${Number(p.credits).toLocaleString("en-US")} AI credits` : `${(p.plan_key ?? "subscription").replace(/_/g, " ")} plan, ${p.plan}`;
 
 /** A printable receipt for one paid payment. "Save as PDF" is in the print dialog. */
 export function PaymentInvoice({ payment: p, billedTo, onClose }: { payment: Payment; billedTo: string; onClose: () => void }) {

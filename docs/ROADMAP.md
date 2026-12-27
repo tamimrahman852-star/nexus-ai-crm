@@ -82,4 +82,4 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Monthly add-ons for extra integrations and team members (untested live)
 - [ ] Other add-ons once their limits are enforced
 - [x] Refund recording that takes back plan time, credits or add-on (untested live)
-- [ ] Developer API subscription plans
+- [x] Developer API subscription plans with monthly request quota (quota off until plan limits are on; untested live)
