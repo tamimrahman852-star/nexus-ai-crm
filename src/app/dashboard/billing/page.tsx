@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { CreditCard } from "@/components/commerce/credit-card";
+import { itemName, PaymentInvoice, type Payment } from "@/components/commerce/payment-invoice";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +13,6 @@ import { getBrowserClient } from "@/lib/supabase/client";
 
 interface Setup { ready: boolean; live: boolean; usdToBdt: number | null }
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null }
-interface Payment { tran_id: string; plan: string; amount: number; status: string; method: string | null; created_at: string }
 const RESULTS: Record<string, string> = { success: "Payment received. Thank you.", failed: "The payment did not go through.", cancelled: "The payment was cancelled.", review: "The payment is being checked." };
 
 export default function BillingPage() {
@@ -22,6 +22,8 @@ export default function BillingPage() {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [result, setResult] = useState("");
   const [busy, setBusy] = useState(false);
+  const [invoice, setInvoice] = useState<Payment | null>(null);
+  const [billedTo, setBilledTo] = useState("");
   const [plans, setPlans] = useState<Plan[]>([]);
   const [planKey, setPlanKey] = useState("professional");
   const [packs, setPacks] = useState<{ credits: number; price_usd: number }[]>([]);
@@ -38,9 +40,10 @@ export default function BillingPage() {
     void db.from("billing_plans").select("key, name, monthly_usd, yearly_usd").gt("monthly_usd", 0).order("position").then(({ data }) => setPlans(data ?? []));
     void db.from("credit_packs").select("credits, price_usd").order("credits").then(({ data }) => setPacks(data ?? []));
     void db.from("credit_wallets").select("balance").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setWallet(data?.balance ?? 0));
+    void db.auth.getUser().then(({ data }) => setBilledTo(data.user?.email ?? ""));
     void fetch("/api/billing/start").then((r) => r.json()).then(setSetup);
     void db.from("billing_subscriptions").select("paid_until").eq("workspace_id", workspaceId).maybeSingle().then(({ data }) => setUntil(data?.paid_until ?? null));
-    void db.from("billing_payments").select("tran_id, plan, amount, status, method, created_at").eq("workspace_id", workspaceId).neq("status", "pending").order("created_at", { ascending: false }).limit(20).then(({ data }) => setPayments(data ?? []));
+    void db.from("billing_payments").select("tran_id, plan, plan_key, credits, amount, status, method, list_usd, price_usd, discount_code, created_at, paid_at").eq("workspace_id", workspaceId).neq("status", "pending").order("created_at", { ascending: false }).limit(20).then(({ data }) => setPayments(data ?? []));
   }, [mode, workspaceId]);
 
   async function pay(event: FormEvent<HTMLFormElement>) {
@@ -57,6 +60,7 @@ export default function BillingPage() {
   }
 
   if (mode !== "user") return <p className="text-sm text-muted-foreground">Billing needs a real account.</p>;
+  if (invoice) return <PaymentInvoice payment={invoice} billedTo={billedTo} onClose={() => setInvoice(null)} />;
   const chosen = plans.find((p) => p.key === planKey) ?? plans[0];
   const usd = Number(cycle === "yearly" ? chosen?.yearly_usd : chosen?.monthly_usd);
 
@@ -110,7 +114,10 @@ export default function BillingPage() {
         </Card>
       )}
       {payments.map((p) => (
-        <p key={p.tran_id} className="rounded-md border p-3 text-sm">BDT {p.amount} · {p.plan} · {p.status}<span className="block break-all text-muted-foreground">{new Date(p.created_at).toLocaleString()} · {p.tran_id}</span></p>
+        <div key={p.tran_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+          <p className="min-w-0"><span className="capitalize">{itemName(p)}</span> · BDT {p.amount} · {p.status}<span className="block break-all text-muted-foreground">{new Date(p.created_at).toLocaleString()} · {p.tran_id}</span></p>
+          {p.status === "paid" && <Button size="sm" variant="outline" onClick={() => setInvoice(p)}>Invoice</Button>}
+        </div>
       ))}
     </div>
   );
