@@ -14,6 +14,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("inquiry"), id: z.string().uuid(), status: z.enum(INQUIRY_STATUSES), note: z.string().max(2000) }),
   z.object({ action: z.literal("code"), code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,30}$/), percent: z.number().int().min(1).max(90), max_uses: z.number().int().positive().nullable(), expires_on: day.nullable(), active: z.boolean() }),
   z.object({ action: z.literal("quote"), id: z.string().uuid(), quote: z.record(z.string().max(30), z.string().max(2000)) }),
+  z.object({ action: z.literal("refund"), tran: z.string().min(1).max(40) }),
   z.object({ action: z.literal("expense"), spent_on: day, category: z.string().trim().min(1).max(60), amount_usd: z.number().positive().max(10_000_000) }),
   z.object({ action: z.literal("grant"), email: z.string().email(), plan: z.string().max(40), days: z.number().int().min(1).max(3650) }),
   z.object({ action: z.literal("plan"), key: z.string().max(40), monthly_usd: optional, yearly_usd: optional, daily_credits: optional, monthly_credits: optional, enabled: z.boolean() }),
@@ -34,12 +35,13 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const range = z.object({ from: day, to: day }).safeParse({ from: query.get("from"), to: query.get("to") });
   if (!range.success) return fail("Choose a date range.", 400);
-  const [summary, plans, settings, inquiries, codes] = await Promise.all([
+  const [summary, plans, settings, inquiries, codes, payments] = await Promise.all([
     db.rpc("platform_summary", { p_from: range.data.from, p_to: range.data.to }),
     db.from("billing_plans").select("key, name, monthly_usd, yearly_usd, daily_credits, monthly_credits, enabled").order("position"),
     db.from("platform_settings").select("enforce_limits, ai_disabled, daily_usd, monthly_usd, free_monthly_usd, daily_requests").single(),
     db.from("sales_inquiries").select("*").order("created_at", { ascending: false }).limit(50),
     db.from("discount_codes").select("code, percent, max_uses, expires_on, active").order("code"),
+    db.from("billing_payments").select("tran_id, plan, plan_key, amount, status, created_at").neq("status", "pending").order("created_at", { ascending: false }).limit(30),
   ]);
   if (summary.error || plans.error) return fail("Could not be loaded.", 500);
   const s = summary.data as Record<string, number>;
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
   const outputPrice = Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK);
   const ai = inputPrice > 0 && outputPrice > 0 ? (s.input_tokens * inputPrice + s.output_tokens * outputPrice) / 1_000_000 : null;
   const feePercent = Number(process.env.PAYMENT_FEE_PERCENT || 5);
-  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], codes: codes.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
+  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], codes: codes.data ?? [], payments: payments.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
 }
 
 export async function POST(request: Request) {
@@ -77,6 +79,10 @@ export async function POST(request: Request) {
   if (data.action === "quote") {
     const { error } = await db.from("sales_inquiries").update({ quote: data.quote }).eq("id", data.id);
     return error ? fail("Not saved.", 500) : NextResponse.json({});
+  }
+  if (data.action === "refund") {
+    const { data: done, error } = await db.rpc("refund_payment", { p_tran: data.tran });
+    return error || !done ? fail("This payment cannot be refunded.", 400) : NextResponse.json({});
   }
   if (data.action === "grant") {
     const { data: done, error } = await db.rpc("grant_plan", { p_email: data.email, p_plan: data.plan, p_days: data.days });

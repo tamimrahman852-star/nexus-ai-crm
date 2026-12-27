@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const BUDGETS = [["daily_usd", "Daily budget $"], ["monthly_usd", "Monthly budget $"], ["free_monthly_usd", "Free users a month $"], ["daily_requests", "Requests a day"]] as const;
@@ -97,6 +97,20 @@ export default function AdminPage() {
             <div key={c.code} className="flex items-center justify-between gap-2 rounded-md border p-2">
               <span className="min-w-0 break-all">{c.code} · {c.percent}% · {c.max_uses ? `${c.max_uses} uses max` : "unlimited uses"}{c.expires_on && ` · until ${c.expires_on}`}</span>
               <Button size="sm" variant="ghost" onClick={() => void send({ action: "code", ...c, active: !c.active })}>{c.active ? "Turn off" : "Turn on"}</Button>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Payments and refunds</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p className="text-muted-foreground">Send the money back in the SSLCommerz merchant panel first, then record it here. Recording removes the plan time, credits or add-on.</p>
+          {data.payments.length === 0 && <p>No payments yet.</p>}
+          {data.payments.map((p) => (
+            <div key={p.tran_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2">
+              <span className="min-w-0 break-all">BDT {p.amount} · {p.plan_key ?? p.plan} · {p.status}<span className="block text-muted-foreground">{new Date(p.created_at).toLocaleDateString()} · {p.tran_id}</span></span>
+              {(p.status === "paid" || p.status === "review") && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm("Record this as refunded? It cannot be undone.")) void send({ action: "refund", tran: p.tran_id }); }}>Refunded</Button>}
             </div>
           ))}
         </CardContent>
