@@ -13,6 +13,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ai"), ai_disabled: z.boolean(), daily_usd: optional, monthly_usd: optional, free_monthly_usd: optional, daily_requests: z.number().int().min(0).max(100_000_000).nullable() }),
   z.object({ action: z.literal("inquiry"), id: z.string().uuid(), status: z.enum(INQUIRY_STATUSES), note: z.string().max(2000) }),
   z.object({ action: z.literal("code"), code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,30}$/), percent: z.number().int().min(1).max(90), max_uses: z.number().int().positive().nullable(), expires_on: day.nullable(), active: z.boolean() }),
+  z.object({ action: z.literal("quote"), id: z.string().uuid(), quote: z.record(z.string().max(30), z.string().max(2000)) }),
   z.object({ action: z.literal("expense"), spent_on: day, category: z.string().trim().min(1).max(60), amount_usd: z.number().positive().max(10_000_000) }),
   z.object({ action: z.literal("grant"), email: z.string().email(), plan: z.string().max(40), days: z.number().int().min(1).max(3650) }),
   z.object({ action: z.literal("plan"), key: z.string().max(40), monthly_usd: optional, yearly_usd: optional, daily_credits: optional, monthly_credits: optional, enabled: z.boolean() }),
@@ -71,6 +72,10 @@ export async function POST(request: Request) {
   if (data.action === "code") {
     const { code, percent, max_uses, expires_on, active } = data;
     const { error } = await db.from("discount_codes").upsert({ code, percent, max_uses, expires_on, active });
+    return error ? fail("Not saved.", 500) : NextResponse.json({});
+  }
+  if (data.action === "quote") {
+    const { error } = await db.from("sales_inquiries").update({ quote: data.quote }).eq("id", data.id);
     return error ? fail("Not saved.", 500) : NextResponse.json({});
   }
   if (data.action === "grant") {

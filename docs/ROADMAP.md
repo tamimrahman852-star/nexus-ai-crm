@@ -52,7 +52,7 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Platform owner page: revenue, estimated cost and profit, expenses, plan editing, giving plans (untested live)
 - [x] AI kill switch, daily and monthly budgets, free-user budget, daily request cap (untested live)
 - [x] Contact sales form and inquiry tracking on the platform page (untested live)
-- [ ] Quotation generator with PDF and email, per-provider and per-user budgets
+- [ ] Quotation email, per-provider and per-user budgets
 - [ ] Refund policy page, reminders before expiry
 - [ ] Invoices, quotations, payments, expenses
 - [ ] Roles and permissions, grouped navigation, UI polish
@@ -78,3 +78,4 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Printable invoice for each paid payment (untested live)
 - [ ] Refunds, add-ons, developer API plans
 - [x] AI budget alert email at 80% and 100% (untested live)
+- [x] Quotation from a sales inquiry with margin check and print/PDF (untested live)
