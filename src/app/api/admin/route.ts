@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { INQUIRY_STATUSES } from "@/lib/billing/inquiry";
+import { setupStatus } from "@/lib/billing/setup-status";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
   const outputPrice = Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK);
   const ai = inputPrice > 0 && outputPrice > 0 ? (s.input_tokens * inputPrice + s.output_tokens * outputPrice) / 1_000_000 : null;
   const feePercent = Number(process.env.PAYMENT_FEE_PERCENT || 5);
-  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], codes: codes.data ?? [], payments: payments.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
+  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], codes: codes.data ?? [], setup: setupStatus(), live: process.env.SSLCOMMERZ_LIVE === "true", enforceCredits: process.env.BILLING_ENFORCE === "true", payments: payments.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
 }
 
 export async function POST(request: Request) {

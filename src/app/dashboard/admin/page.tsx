@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; setup: { name: string; missing: string[] }[]; live: boolean; enforceCredits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const BUDGETS = [["daily_usd", "Daily budget $"], ["monthly_usd", "Monthly budget $"], ["free_monthly_usd", "Free users a month $"], ["daily_requests", "Requests a day"]] as const;
@@ -66,6 +66,16 @@ export default function AdminPage() {
         ))}
       </dl>
       <p className="text-sm text-muted-foreground">Yearly payments count in full on the day received; monthly recurring spreads them. Taxes and refunds are not included unless you record them as expenses.</p>
+
+      <Card>
+        <CardHeader><CardTitle>Setup check</CardTitle></CardHeader>
+        <CardContent className="space-y-1 text-sm">
+          {data.setup.map((c) => (
+            <p key={c.name} className="break-words">{c.missing.length ? "❌" : "✅"} {c.name}{c.missing.length > 0 && <span className="text-muted-foreground"> · add {c.missing.join(", ")}</span>}</p>
+          ))}
+          <p className="pt-2 text-muted-foreground">Payments are in {data.live ? "LIVE" : "test"} mode. AI credit limits are {data.enforceCredits ? "on" : "off"}. A tick means the setting exists, not that the key was tried.</p>
+        </CardContent>
+      </Card>
 
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.limits} onChange={(e) => void send({ action: "limits", on: e.target.checked })} />Enforce plan limits on store connections and team members</label>
 
