@@ -36,21 +36,24 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const range = z.object({ from: day, to: day }).safeParse({ from: query.get("from"), to: query.get("to") });
   if (!range.success) return fail("Choose a date range.", 400);
-  const [summary, plans, settings, inquiries, codes, payments] = await Promise.all([
+  const [summary, plans, settings, inquiries, codes, payments, series] = await Promise.all([
     db.rpc("platform_summary", { p_from: range.data.from, p_to: range.data.to }),
     db.from("billing_plans").select("key, name, monthly_usd, yearly_usd, daily_credits, monthly_credits, enabled").order("position"),
     db.from("platform_settings").select("enforce_limits, ai_disabled, daily_usd, monthly_usd, free_monthly_usd, daily_requests").single(),
     db.from("sales_inquiries").select("*").order("created_at", { ascending: false }).limit(50),
     db.from("discount_codes").select("code, percent, max_uses, expires_on, active").order("code"),
     db.from("billing_payments").select("tran_id, plan, plan_key, amount, status, created_at").neq("status", "pending").order("created_at", { ascending: false }).limit(30),
+    db.rpc("platform_daily", { p_from: range.data.from, p_to: range.data.to }),
   ]);
-  if (summary.error || plans.error) return fail("Could not be loaded.", 500);
+  if (summary.error || plans.error || series.error) return fail("Could not be loaded.", 500);
   const s = summary.data as Record<string, number>;
   const inputPrice = Number(process.env.NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK);
   const outputPrice = Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK);
   const ai = inputPrice > 0 && outputPrice > 0 ? (s.input_tokens * inputPrice + s.output_tokens * outputPrice) / 1_000_000 : null;
   const feePercent = Number(process.env.PAYMENT_FEE_PERCENT || 5);
-  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], codes: codes.data ?? [], setup: setupStatus(), live: process.env.SSLCOMMERZ_LIVE === "true", enforceCredits: process.env.BILLING_ENFORCE === "true", payments: payments.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
+  const raw = series.data as { days: { day: string; revenue: number; input: number; output: number; expense: number }[]; plans: { plan: string; workspaces: number }[] };
+  const daily = { plans: raw.plans, days: raw.days.map((d) => ({ day: d.day, revenue: Number(d.revenue), cost: Math.round((Number(d.expense) + (ai == null ? 0 : (d.input * inputPrice + d.output * outputPrice) / 1_000_000)) * 100) / 100 })) };
+  return NextResponse.json({ daily, summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], codes: codes.data ?? [], setup: setupStatus(), live: process.env.SSLCOMMERZ_LIVE === "true", enforceCredits: process.env.BILLING_ENFORCE === "true", payments: payments.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
 }
 
 export async function POST(request: Request) {

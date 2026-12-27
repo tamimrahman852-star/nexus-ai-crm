@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { InquiriesCard, type Inquiry } from "@/components/commerce/inquiries-card";
+import { PlatformCharts, type Daily } from "@/components/commerce/platform-charts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; setup: { name: string; missing: string[] }[]; live: boolean; enforceCredits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; daily: Daily; limits: boolean; setup: { name: string; missing: string[] }[]; live: boolean; enforceCredits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const BUDGETS = [["daily_usd", "Daily budget $"], ["monthly_usd", "Monthly budget $"], ["free_monthly_usd", "Free users a month $"], ["daily_requests", "Requests a day"]] as const;
@@ -66,6 +67,8 @@ export default function AdminPage() {
         ))}
       </dl>
       <p className="text-sm text-muted-foreground">Yearly payments count in full on the day received; monthly recurring spreads them. Taxes and refunds are not included unless you record them as expenses.</p>
+
+      <PlatformCharts daily={data.daily} from={from} to={to} />
 
       <Card>
         <CardHeader><CardTitle>Setup check</CardTitle></CardHeader>

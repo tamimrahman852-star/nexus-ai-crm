@@ -76,7 +76,7 @@ for (const sql of [
 }
 try { await db.query("select public.apply_payment('x', 'x')"); failures.push("a signed-in user can mark payments as paid"); } catch { /* refused, as it should be */ }
 try { await db.query(`select public.consume_credits('${wa}', -5, false)`); failures.push("a signed-in user can change AI credits"); } catch { /* refused */ }
-for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses", "select public.ai_gate(null, 0, 0)", "select * from platform_settings", "select * from sales_inquiries", "select * from discount_codes", "select public.refund_payment('x')", "select public.api_hit(null)"]) {
+for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses", "select public.ai_gate(null, 0, 0)", "select * from platform_settings", "select * from sales_inquiries", "select * from discount_codes", "select public.refund_payment('x')", "select public.api_hit(null)", "select public.platform_daily(current_date, current_date)"]) {
   try { await db.query(sql); failures.push(`a signed-in user can use: ${sql}`); } catch { /* refused */ }
 }
 await db.exec("reset role");
