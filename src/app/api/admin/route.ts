@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { INQUIRY_STATUSES } from "@/lib/billing/inquiry";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -10,6 +11,7 @@ const optional = z.number().min(0).max(100_000_000).nullable();
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("limits"), on: z.boolean() }),
   z.object({ action: z.literal("ai"), ai_disabled: z.boolean(), daily_usd: optional, monthly_usd: optional, free_monthly_usd: optional, daily_requests: z.number().int().min(0).max(100_000_000).nullable() }),
+  z.object({ action: z.literal("inquiry"), id: z.string().uuid(), status: z.enum(INQUIRY_STATUSES), note: z.string().max(2000) }),
   z.object({ action: z.literal("expense"), spent_on: day, category: z.string().trim().min(1).max(60), amount_usd: z.number().positive().max(10_000_000) }),
   z.object({ action: z.literal("grant"), email: z.string().email(), plan: z.string().max(40), days: z.number().int().min(1).max(3650) }),
   z.object({ action: z.literal("plan"), key: z.string().max(40), monthly_usd: optional, yearly_usd: optional, daily_credits: optional, monthly_credits: optional, enabled: z.boolean() }),
@@ -30,10 +32,11 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const range = z.object({ from: day, to: day }).safeParse({ from: query.get("from"), to: query.get("to") });
   if (!range.success) return fail("Choose a date range.", 400);
-  const [summary, plans, settings] = await Promise.all([
+  const [summary, plans, settings, inquiries] = await Promise.all([
     db.rpc("platform_summary", { p_from: range.data.from, p_to: range.data.to }),
     db.from("billing_plans").select("key, name, monthly_usd, yearly_usd, daily_credits, monthly_credits, enabled").order("position"),
     db.from("platform_settings").select("enforce_limits, ai_disabled, daily_usd, monthly_usd, free_monthly_usd, daily_requests").single(),
+    db.from("sales_inquiries").select("*").order("created_at", { ascending: false }).limit(50),
   ]);
   if (summary.error || plans.error) return fail("Could not be loaded.", 500);
   const s = summary.data as Record<string, number>;
@@ -41,7 +44,7 @@ export async function GET(request: Request) {
   const outputPrice = Number(process.env.NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK);
   const ai = inputPrice > 0 && outputPrice > 0 ? (s.input_tokens * inputPrice + s.output_tokens * outputPrice) / 1_000_000 : null;
   const feePercent = Number(process.env.PAYMENT_FEE_PERCENT || 5);
-  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
+  return NextResponse.json({ summary: s, plans: plans.data, limits: settings.data?.enforce_limits ?? false, ai: settings.data, inquiries: inquiries.data ?? [], ai_usd: ai, fee_usd: (s.revenue_usd * feePercent) / 100, fee_percent: feePercent });
 }
 
 export async function POST(request: Request) {
@@ -57,6 +60,10 @@ export async function POST(request: Request) {
   if (data.action === "ai") {
     const { ai_disabled, daily_usd, monthly_usd, free_monthly_usd, daily_requests } = data;
     const { error } = await db.from("platform_settings").update({ ai_disabled, daily_usd, monthly_usd, free_monthly_usd, daily_requests }).eq("id", true);
+    return error ? fail("Not saved.", 500) : NextResponse.json({});
+  }
+  if (data.action === "inquiry") {
+    const { error } = await db.from("sales_inquiries").update({ status: data.status, note: data.note }).eq("id", data.id);
     return error ? fail("Not saved.", 500) : NextResponse.json({});
   }
   if (data.action === "grant") {

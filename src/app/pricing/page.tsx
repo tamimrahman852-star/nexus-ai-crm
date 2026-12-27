@@ -13,7 +13,6 @@ export default async function PricingPage() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const { data } = url && key ? await createClient(url, key).from("billing_plans").select("*").order("position") : { data: null };
-  const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10">
@@ -35,7 +34,7 @@ export default async function PricingPage() {
                 <li>{count(p.monthly_credits)} AI credits a month</li>
                 {LABELS.map(([field, label]) => <li key={field} className="text-muted-foreground">{label}: {count(p.limits[field])}</li>)}
               </ul>
-              {p.key === "custom" && email && <a className="mt-3 inline-block font-medium underline" href={`mailto:${email}?subject=NexusAI custom plan`}>Contact sales</a>}
+              {p.key === "custom" && <Link className="mt-3 inline-block font-medium underline" href="/contact-sales">Contact sales</Link>}
               {p.key !== "custom" && <Link className="mt-3 inline-block font-medium underline" href={p.key === "free" ? "/signup" : `/dashboard/billing?plan=${p.key}`}>{p.key === "free" ? "Start free" : "Subscribe"}</Link>}
             </section>
           );

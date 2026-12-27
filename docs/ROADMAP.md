@@ -51,7 +51,8 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Per-operation and per-model credit rates, purchased credits, usage warnings
 - [x] Platform owner page: revenue, estimated cost and profit, expenses, plan editing, giving plans (untested live)
 - [x] AI kill switch, daily and monthly budgets, free-user budget, daily request cap (untested live)
-- [ ] Custom plan inquiry form and quotations, budget alerts, per-provider and per-user budgets
+- [x] Contact sales form and inquiry tracking on the platform page (untested live)
+- [ ] Quotation generator with PDF and email, budget alerts, per-provider and per-user budgets
 - [ ] Refund policy page, reminders before expiry
 - [ ] Invoices, quotations, payments, expenses
 - [ ] Roles and permissions, grouped navigation, UI polish
