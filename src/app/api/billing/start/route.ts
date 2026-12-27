@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { getSession } from "@/lib/auth/session";
+import { discountPercent } from "@/lib/billing/discount";
 import { billingConfig } from "@/lib/billing/sslcommerz";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-const input = z.object({ pack: z.coerce.number().int().positive().optional(), planKey: z.string().max(40).optional(), plan: z.enum(["monthly", "yearly"]).optional(), phone: z.string().trim().min(6).max(20), address: z.string().trim().min(3).max(100), city: z.string().trim().min(2).max(50) });
+const input = z.object({ code: z.string().trim().toUpperCase().max(30).optional(), pack: z.coerce.number().int().positive().optional(), planKey: z.string().max(40).optional(), plan: z.enum(["monthly", "yearly"]).optional(), phone: z.string().trim().min(6).max(20), address: z.string().trim().min(3).max(100), city: z.string().trim().min(2).max(50) });
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function GET() {
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail("Fill in your phone, address and city.", 400);
   const c = billingConfig();
   const db = createAdminClient();
-  const { pack, planKey, plan, phone, address, city } = parsed.data;
+  const { code, pack, planKey, plan, phone, address, city } = parsed.data;
   if (!db || !c.storeId || !c.password || !c.usdToBdt) return fail("Payment is not set up yet.", 503);
   // The price always comes from the database, never from the browser.
   let usd = 0;
@@ -33,12 +34,19 @@ export async function POST(request: Request) {
     usd = Number((plan === "yearly" ? chosen?.yearly_usd : chosen?.monthly_usd) ?? 0);
   }
   if (!(usd > 0)) return fail("This cannot be bought online.", 400);
-  const amount = Math.ceil(usd * c.usdToBdt);
+  const listUsd = usd;
+  if (code) {
+    const percent = await discountPercent(db, code, session.workspaceId);
+    if (!percent) return fail("This discount code is not valid.", 400);
+    usd = Math.round(usd * (100 - percent)) / 100;
+  }
+  // SSLCommerz does not accept less than 10 taka.
+  const amount = Math.max(Math.ceil(usd * c.usdToBdt), 10);
   const email = (await (await createClient()).auth.getUser()).data.user?.email;
   if (!email) return fail("Your account has no email address.", 400);
 
   const tran = `NX${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`;
-  const saved = await db.from("billing_payments").insert({ tran_id: tran, workspace_id: session.workspaceId, plan: pack ? "credits" : plan, plan_key: pack ? null : planKey, credits: pack ?? null, price_usd: usd, amount });
+  const saved = await db.from("billing_payments").insert({ tran_id: tran, workspace_id: session.workspaceId, plan: pack ? "credits" : plan, plan_key: pack ? null : planKey, credits: pack ?? null, price_usd: usd, list_usd: listUsd, discount_code: code || null, amount });
   if (saved.error) return fail("The payment could not be started.", 500);
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin).replace(/\/+$/, "");

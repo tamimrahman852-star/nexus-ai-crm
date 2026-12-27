@@ -79,8 +79,9 @@ export default function BillingPage() {
                 <option value="monthly">Monthly</option>
                 <option value="yearly">Yearly</option>
               </select>
-              <p className="font-medium">${usd} = BDT {Math.ceil(usd * setup.usdToBdt).toLocaleString("en-US")}</p>
+              <p className="font-medium">Before any discount: ${usd} = BDT {Math.ceil(usd * setup.usdToBdt).toLocaleString("en-US")}</p>
               <p className="text-muted-foreground">Changing plan keeps the value of your unused time as extra days on the new plan.</p>
+              <Input name="code" maxLength={30} placeholder="Discount code (optional)" aria-label="Discount code" />
               <Input name="phone" required minLength={6} maxLength={20} inputMode="tel" placeholder="Phone number" />
               <Input name="address" required minLength={3} maxLength={100} placeholder="Address" />
               <Input name="city" required minLength={2} maxLength={50} placeholder="City" />
@@ -99,6 +100,7 @@ export default function BillingPage() {
               <select name="pack" aria-label="Credit pack" className="block w-full rounded-md border bg-background p-2">
                 {packs.map((p) => <option key={p.credits} value={p.credits}>{p.credits.toLocaleString("en-US")} credits: ${Number(p.price_usd)} = BDT {Math.ceil(Number(p.price_usd) * (setup.usdToBdt ?? 0)).toLocaleString("en-US")}</option>)}
               </select>
+              <Input name="code" maxLength={30} placeholder="Discount code (optional)" aria-label="Discount code" />
               <Input name="phone" required minLength={6} maxLength={20} inputMode="tel" placeholder="Phone number" />
               <Input name="address" required minLength={3} maxLength={100} placeholder="Address" />
               <Input name="city" required minLength={2} maxLength={50} placeholder="City" />

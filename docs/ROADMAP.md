@@ -74,3 +74,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Two-account isolation test on the live database; platform super admin across sellers
 - [x] Automated data isolation test (`npm run test:isolation`): database rules and report functions; also runs on GitHub
 - [ ] Isolation tests for server routes; test with two real accounts on the live site
+- [x] Discount codes for plans and credit packs (untested live)
+- [ ] Refunds, invoices for payments, add-ons, developer API plans

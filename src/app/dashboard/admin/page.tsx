@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; limits: boolean; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const BUDGETS = [["daily_usd", "Daily budget $"], ["monthly_usd", "Monthly budget $"], ["free_monthly_usd", "Free users a month $"], ["daily_requests", "Requests a day"]] as const;
@@ -80,6 +80,25 @@ export default function AdminPage() {
             <p className="text-muted-foreground">Empty means no limit. Dollar budgets need the AI price variables; the request limit works without them. Requests already in progress can pass a limit slightly.</p>
             <Button type="submit">Save</Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Discount codes</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <form className="grid gap-2 sm:grid-cols-5" onSubmit={(e) => submit(e, (f) => ({ action: "code", code: f.code, percent: Number(f.percent), max_uses: f.max_uses ? Number(f.max_uses) : null, expires_on: f.expires_on || null, active: true }))}>
+            <Input name="code" required minLength={3} maxLength={30} placeholder="CODE" aria-label="Code" />
+            <Input name="percent" type="number" required min={1} max={90} placeholder="% off" aria-label="Percent off" />
+            <Input name="max_uses" type="number" min={1} placeholder="Max uses" aria-label="Maximum uses" />
+            <Input name="expires_on" type="date" aria-label="Last valid day" />
+            <Button type="submit">Save</Button>
+          </form>
+          {data.codes.map((c) => (
+            <div key={c.code} className="flex items-center justify-between gap-2 rounded-md border p-2">
+              <span className="min-w-0 break-all">{c.code} · {c.percent}% · {c.max_uses ? `${c.max_uses} uses max` : "unlimited uses"}{c.expires_on && ` · until ${c.expires_on}`}</span>
+              <Button size="sm" variant="ghost" onClick={() => void send({ action: "code", ...c, active: !c.active })}>{c.active ? "Turn off" : "Turn on"}</Button>
+            </div>
+          ))}
         </CardContent>
       </Card>
 
