@@ -79,3 +79,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Refunds, add-ons, developer API plans
 - [x] AI budget alert email at 80% and 100% (untested live)
 - [x] Quotation from a sales inquiry with margin check and print/PDF (untested live)
+- [x] Monthly add-ons for extra integrations and team members (untested live)
+- [ ] Other add-ons once their limits are enforced
