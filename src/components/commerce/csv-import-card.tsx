@@ -5,6 +5,7 @@ import Papa from "papaparse";
 import { toast } from "sonner";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { sheetRecords } from "@/lib/commerce/sheet-rows";
 import { getBrowserClient } from "@/lib/supabase/client";
 
 const NAME = "CSV import";
@@ -20,7 +21,14 @@ export function CsvImportCard({ workspaceId }: { workspaceId: string }) {
     if (file.size > 2_000_000) return void toast.error("Use a file under 2 MB.");
     setBusy(true);
     try {
-      const { data } = Papa.parse<Record<string, string>>(await file.text(), { header: true, skipEmptyLines: true, transformHeader: (h) => h.trim().toLowerCase() });
+      let data: Record<string, string>[];
+      if (file.name.toLowerCase().endsWith(".xlsx")) {
+        // Loaded only when needed. The first sheet is read.
+        const { readSheet } = await import("read-excel-file/browser");
+        data = sheetRecords((await readSheet(file)) as unknown[][]);
+      } else {
+        data = Papa.parse<Record<string, string>>(await file.text(), { header: true, skipEmptyLines: true, transformHeader: (h) => h.trim().toLowerCase() }).data;
+      }
       const found = await db.from("stores").select("id").eq("workspace_id", workspaceId).eq("platform", "csv").limit(1).maybeSingle();
       let storeId = found.data?.id as string | undefined;
       if (!storeId) {
@@ -55,15 +63,15 @@ export function CsvImportCard({ workspaceId }: { workspaceId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>CSV import</CardTitle>
-        <CardDescription>Columns: {kind === "products" ? "name, sku, price, stock, category" : "name, email, phone, country"}. Save Excel sheets as CSV first.</CardDescription>
+        <CardTitle>CSV and Excel import</CardTitle>
+        <CardDescription>Columns: {kind === "products" ? "name, sku, price, stock, category" : "name, email, phone, country"}. Upload a .csv or .xlsx file.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2 text-sm">
         <select aria-label="Data type" className="rounded-md border bg-background p-2" value={kind} onChange={(e) => setKind(e.target.value as "products" | "customers")}>
           <option value="products">Products</option>
           <option value="customers">Customers</option>
         </select>
-        <input type="file" accept=".csv,text/csv" aria-label="CSV file" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void load(file); }} />
+        <input type="file" accept=".csv,text/csv,.xlsx" aria-label="CSV or Excel file" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void load(file); }} />
         {busy && <span role="status">Importing…</span>}
       </CardContent>
     </Card>

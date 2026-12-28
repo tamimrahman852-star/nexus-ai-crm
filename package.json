@@ -23,6 +23,7 @@
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "read-excel-file": "9.3.27",
     "recharts": "^3.11.2",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
