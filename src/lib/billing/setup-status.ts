@@ -8,6 +8,7 @@ export function setupStatus(env: Record<string, string | undefined> = process.en
     ["AI", ["AI_PROVIDER"]],
     ["AI cost figures and dollar budgets", ["NEXT_PUBLIC_AI_INPUT_USD_PER_MTOK", "NEXT_PUBLIC_AI_OUTPUT_USD_PER_MTOK"]],
     ["Email", ["RESEND_API_KEY", "EMAIL_FROM"]],
+    ["Email inbox", ["RESEND_INBOUND_SECRET", "INBOUND_EMAIL_DOMAIN", "NEXT_PUBLIC_INBOUND_EMAIL_DOMAIN"]],
     ["Payment", ["SSLCOMMERZ_STORE_ID", "SSLCOMMERZ_STORE_PASSWORD", "USD_TO_BDT"]],
     ["Facebook, Instagram, WhatsApp", ["META_APP_SECRET", "META_VERIFY_TOKEN"]],
     ["YouTube", ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]],

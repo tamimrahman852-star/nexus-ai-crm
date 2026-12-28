@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Check, CircleAlert, Copy, Loader2, Plus, Send, Trash2 } from "lucide-react";
 
 import { AiUsageCard } from "@/components/commerce/ai-usage-card";
+import { EmailInboxCard } from "@/components/commerce/email-inbox-card";
 import { ChatWidgetCard } from "@/components/commerce/chat-widget-card";
 import { CsvImportCard } from "@/components/commerce/csv-import-card";
 import { ShopifyCard } from "@/components/commerce/shopify-card";
@@ -195,6 +196,7 @@ function IntegrationsContent() {
       {isAdmin && mode === "user" && <ShopifyCard workspaceId={workspaceId} />}
       {isAdmin && mode === "user" && <CsvImportCard workspaceId={workspaceId} />}
       {isAdmin && mode === "user" && <ChatWidgetCard workspaceId={workspaceId} />}
+      {isAdmin && mode === "user" && <EmailInboxCard workspaceId={workspaceId} />}
       {mode === "user" && <AiUsageCard workspaceId={workspaceId} />}
       <Card>
         <CardHeader>

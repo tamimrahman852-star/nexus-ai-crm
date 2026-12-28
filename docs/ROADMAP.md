@@ -89,3 +89,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Plan usage with 50/75/90/100% warnings on the billing page (untested live)
 - [ ] Usage warnings by email or notification, storage tracking
 - [x] Shopify instant updates for orders, products and customers (untested live)
+- [x] Email inbox: forwarded mail appears in the inbox, replies need approval (untested live)
+- [ ] Email threading headers, attachments

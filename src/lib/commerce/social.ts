@@ -9,13 +9,14 @@ import { notify } from "@/lib/commerce/autopilot";
 import { buildPrompt, decide, verdictSchema } from "@/lib/commerce/moderation";
 import { decrypt } from "@/lib/commerce/woocommerce";
 import { channelToken, youtube } from "@/lib/commerce/youtube";
+import { getEmailConfig } from "@/lib/email/config";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Db = NonNullable<ReturnType<typeof createAdminClient>>;
-export type Kind = "fb_comment" | "fb_message" | "ig_comment" | "ig_message" | "wa_message" | "yt_comment" | "web_chat" | "api";
+export type Kind = "fb_comment" | "fb_message" | "ig_comment" | "ig_message" | "wa_message" | "yt_comment" | "web_chat" | "email" | "api";
 export interface Incoming { id: string; kind: Kind; pageId: string; target: string; message: string }
 
-const NAMES: Record<Kind, string> = { fb_comment: "Facebook comment", fb_message: "Messenger message", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp message", api: "Website/app message", yt_comment: "YouTube comment", web_chat: "Website chat message" };
+const NAMES: Record<Kind, string> = { fb_comment: "Facebook comment", fb_message: "Messenger message", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp message", api: "Website/app message", yt_comment: "YouTube comment", web_chat: "Website chat message", email: "Email" };
 
 /** The key a custom website or app uses. Derived, so nothing extra is stored. */
 export const apiKey = (ws: string, secret: string) => `${ws}.${createHmac("sha256", secret).update(`channel-api:${ws}`).digest("hex")}`;
@@ -32,10 +33,26 @@ async function graph(db: Db, ws: string, pageId: string, path: string, body: obj
   if (!response.ok) throw new Error(`Meta answered with status ${response.status}.`);
 }
 
+/** Email replies come back to the workspace's receiving address. */
+async function sendInboxReply(db: Db, ws: string, to: string, text: string) {
+  const config = getEmailConfig();
+  if (!config.apiKey || !config.fromAddress) throw new Error("Email sending is not set up.");
+  const { data } = await db.from("email_inboxes").select("local").eq("workspace_id", ws).maybeSingle();
+  const domain = process.env.INBOUND_EMAIL_DOMAIN;
+  const response = await fetch(`${config.apiUrl}/emails`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: config.fromAddress, to: [to], subject: "Re: your message", text, ...(data && domain && { reply_to: `${data.local}@${domain}` }) }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`The email service answered with status ${response.status}.`);
+}
+
 /** Publishes a reply on the channel the item came from. A custom app receives it in the response instead. */
 export async function sendReply(db: Db, ws: string, item: Omit<Incoming, "message" | "id">, text: string) {
   const to = encodeURIComponent(item.target);
-  if (item.kind === "yt_comment") await youtube(await channelToken(db, ws, item.pageId), "comments?part=snippet", { snippet: { parentId: item.target, textOriginal: text } });
+  if (item.kind === "email") await sendInboxReply(db, ws, item.target, text);
+  else if (item.kind === "yt_comment") await youtube(await channelToken(db, ws, item.pageId), "comments?part=snippet", { snippet: { parentId: item.target, textOriginal: text } });
   else if (item.kind === "fb_comment") await graph(db, ws, item.pageId, `${to}/comments`, { message: text });
   else if (item.kind === "ig_comment") await graph(db, ws, item.pageId, `${to}/replies`, { message: text });
   else if (item.kind === "wa_message") await graph(db, ws, item.pageId, `${encodeURIComponent(item.pageId)}/messages`, { messaging_product: "whatsapp", to: item.target, type: "text", text: { body: text } });
@@ -82,7 +99,7 @@ async function handle(db: Db, ws: string, item: Incoming): Promise<{ action: "ig
     if (!answer) throw new Error("AI is not set up.");
     const { reply, needs_human } = answer.value;
     const routine = ["positive", "product_question", "support_request", "other"].includes(v.label);
-    if (s.auto_reply && !needs_human && routine && v.risk === "low" && v.confidence >= Number(s.threshold)) {
+    if (s.auto_reply && item.kind !== "email" && !needs_human && routine && v.risk === "low" && v.confidence >= Number(s.threshold)) {
       await sendReply(db, ws, item, reply);
       await set({ status: "replied", reply });
       await notify(db, ws, `Replied to a ${name}: ${excerpt}`);

@@ -103,6 +103,12 @@ await db.exec("update platform_settings set ai_disabled = false, daily_requests 
 if (!(await gate())) failures.push("the daily request limit does not work");
 await db.exec("update platform_settings set daily_requests = null");
 
+// Nobody can pick an email address for themselves.
+await db.exec(`set test.uid = '${B}'; set role authenticated;`);
+try { await db.query(`insert into email_inboxes(workspace_id, local) values ('${wb}', 'support')`); failures.push("a user can choose an email address"); } catch { /* refused */ }
+await db.query(`insert into email_inboxes(workspace_id) values ('${wb}')`);
+await db.exec("reset role");
+
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);
 if (!(await db.query(`select 1 from orders where workspace_id = '${wa}'`)).rows.length) failures.push("A cannot read A's own orders");

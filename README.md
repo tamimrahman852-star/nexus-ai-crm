@@ -351,6 +351,13 @@ Netlify-te `PLATFORM_ADMIN_EMAIL` din, oi email diye login kore `/dashboard/admi
 
 AI khoroch komate chaile `GEMINI_SMALL_MODEL` (ba `OPENAI_SMALL_MODEL`) e ekta sosta model-er nam din. Spam/review classification ar chhoto reply oi model-e jabe.
 
+### Email inbox
+
+1. Resend → Receiving theke apnar receiving domain nin (`xxx.resend.app` ba nijer domain).
+2. Netlify-te `INBOUND_EMAIL_DOMAIN` ar `NEXT_PUBLIC_INBOUND_EMAIL_DOMAIN`-e oi domain din.
+3. Resend → Webhooks: `https://<site>/api/webhooks/resend-inbound`, event `email.received`. Tar signing secret `RESEND_INBOUND_SECRET`-e din.
+4. `RESEND_API_KEY` **Full access** hote hobe.
+
 Secret key kokhono `NEXT_PUBLIC_` diye shuru korben na, chat ba GitHub-e diben na.
 
 Notun domain-e gele: `NEXT_PUBLIC_SITE_URL` ar Supabase → Authentication → URL Configuration duto-i bodlaben.
