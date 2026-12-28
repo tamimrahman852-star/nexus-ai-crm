@@ -91,3 +91,4 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Shopify instant updates for orders, products and customers (untested live)
 - [x] Email inbox: forwarded mail appears in the inbox, replies need approval (untested live)
 - [ ] Email threading headers, attachments
+- [x] Reminder three days before a plan ends (untested live)
