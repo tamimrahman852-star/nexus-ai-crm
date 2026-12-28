@@ -86,3 +86,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Platform page: daily revenue and cost chart, plan distribution, CSV (untested live)
 - [x] Routine AI tasks can use a cheaper model (cost estimate still uses one price)
 - [ ] Per-model prices, provider fallback, response caching
+- [x] Plan usage with 50/75/90/100% warnings on the billing page (untested live)
+- [ ] Usage warnings by email or notification, storage tracking

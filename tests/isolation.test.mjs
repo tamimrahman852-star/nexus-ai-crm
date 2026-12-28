@@ -60,6 +60,7 @@ for (const { table_name: table } of columns) {
 for (const sql of [
   `select * from sales_between('${wa}', current_date - 1, current_date + 1)`,
   `select * from customer_insights('${wa}')`,
+  `select * from plan_usage('${wa}') where used > 0`,
   `select * from product_insights('${wa}')`,
   `select * from inventory_list('${wa}')`,
   `select * from sales_report('${wa}', current_date - 1, current_date + 1)`,
@@ -105,6 +106,7 @@ await db.exec("update platform_settings set daily_requests = null");
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);
 if (!(await db.query(`select 1 from orders where workspace_id = '${wa}'`)).rows.length) failures.push("A cannot read A's own orders");
+if ((await db.query(`select * from plan_usage('${wa}')`)).rows.length !== 5) failures.push("plan usage does not list five allowances");
 await db.exec("reset role");
 
 console.log(`Checked ${checked} workspace tables, ${tables.length} tables in total. Workspaces differ: ${wa !== wb}`);
