@@ -81,6 +81,11 @@ export function ShopifyCard({ workspaceId }: { workspaceId: string }) {
             {s.status !== "disconnected" && (
               <div className="flex gap-2">
                 <Button variant="outline" disabled={!!busy} onClick={() => void run(() => sync(s.id))}>Sync now</Button>
+                <Button variant="ghost" disabled={!!busy} onClick={() => void run(async () => {
+                  const { failed } = await call("/api/stores/shopify", { action: "webhooks", storeId: s.id });
+                  if (failed.length) toast.error(failed.join(" · "));
+                  else toast.success("Instant updates are on");
+                })}>Instant updates</Button>
                 <Button variant="ghost" disabled={!!busy} onClick={() => void run(async () => { await call("/api/stores/woocommerce", { action: "disconnect", storeId: s.id }); })}>Disconnect</Button>
               </div>
             )}

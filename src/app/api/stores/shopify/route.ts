@@ -3,11 +3,13 @@ import { z } from "zod";
 
 import { getSession } from "@/lib/auth/session";
 import { pullShopify, SHOP_DOMAIN, SHOPIFY_RESOURCES, shopifyToken } from "@/lib/commerce/shopify";
+import { subscribe } from "@/lib/commerce/shopify-webhooks";
 import { decrypt, encrypt } from "@/lib/commerce/woocommerce";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const input = z.union([
   z.object({ action: z.literal("connect"), shop: z.string().trim().toLowerCase().regex(SHOP_DOMAIN), clientId: z.string().min(10).max(100), clientSecret: z.string().min(10).max(200) }),
+  z.object({ action: z.literal("webhooks"), storeId: z.string().uuid() }),
   z.object({ action: z.literal("sync"), storeId: z.string().uuid(), resource: z.enum(SHOPIFY_RESOURCES), after: z.string().max(500).nullable() }),
 ]);
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -41,6 +43,11 @@ export async function POST(request: Request) {
     if (!store || !secret) return fail("This store is not connected.", 404);
     const [clientId, clientSecret] = JSON.parse(decrypt(secret.encrypted, key)) as string[];
     const token = await shopifyToken(new URL(store.url).hostname, clientId, clientSecret);
+    if (data.action === "webhooks") {
+      const site = (process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin).replace(/\/+$/, "");
+      const failed = await subscribe(new URL(store.url).hostname, token, `${site}/api/webhooks/shopify/${store.id}`);
+      return NextResponse.json({ failed });
+    }
     const result = await pullShopify(db, store, token, data.resource, data.after);
     if (!result.next && data.resource === "orders") {
       await db.from("stores").update({ status: "connected", last_error: null, last_synced_at: new Date().toISOString() }).eq("id", store.id);

@@ -34,12 +34,12 @@ const amount = (set: Node) => Number(set?.shopMoney?.amount ?? 0);
 const status = (o: Node) => (o.cancelledAt ? "cancelled" : o.displayFinancialStatus === "REFUNDED" ? "refunded" : !["PAID", "PARTIALLY_PAID", "PARTIALLY_REFUNDED"].includes(o.displayFinancialStatus) ? "pending" : o.displayFulfillmentStatus === "FULFILLED" ? "completed" : "processing");
 
 /** Fetches and saves one page. Returns the cursor for the next page, or null when the resource is finished. */
-export async function pullShopify(db: Db, store: { id: string; workspace_id: string; url: string }, token: string, resource: ShopifyResource, after: string | null) {
+export async function pullShopify(db: Db, store: { id: string; workspace_id: string; url: string }, token: string, resource: ShopifyResource, after: string | null, filter: string | null = null) {
   const response = await fetch(`https://${new URL(store.url).hostname}/admin/api/2026-07/graphql.json`, {
     method: "POST",
     redirect: "error",
     headers: { "X-Shopify-Access-Token": token, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: `query($after: String) { ${resource}(first: 25, after: $after) { nodes { ${QUERIES[resource]} } pageInfo { hasNextPage endCursor } } }`, variables: { after } }),
+    body: JSON.stringify({ query: `query($after: String, $filter: String) { ${resource}(first: 25, after: $after, query: $filter) { nodes { ${QUERIES[resource]} } pageInfo { hasNextPage endCursor } } }`, variables: { after, filter } }),
     signal: AbortSignal.timeout(20_000),
   });
   const body = (await response.json().catch(() => null)) as Node;
