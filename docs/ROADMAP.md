@@ -97,3 +97,4 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Storage plan limit, attachments in the inbox
 - [x] Workflow steps with delays, shown as a flow (untested live)
 - [ ] Workflow branches and drag-and-drop
+- [x] Ticket resolution targets (4 h high, 24 h normal) with overdue mark; unread marking in the inbox (untested live)

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getBrowserClient } from "@/lib/supabase/client";
 
-interface Message { comment_id: string; kind: string; page_id: string; target: string | null; message: string; reply: string | null; status: string; ai_label: string | null; assignee_id: string | null; note: string; created_at: string }
+interface Message { comment_id: string; kind: string; page_id: string; target: string | null; message: string; reply: string | null; status: string; ai_label: string | null; assignee_id: string | null; note: string; created_at: string; read_at: string | null }
 
 const CHANNELS: Record<string, string> = { fb_comment: "Facebook comment", fb_message: "Messenger", ig_comment: "Instagram comment", ig_message: "Instagram message", wa_message: "WhatsApp", yt_comment: "YouTube", api: "Website/app", web_chat: "Website chat", email: "Email" };
 const FILTERS = { waiting: ["pending", "failed"], replied: ["replied"], all: null } as const;
@@ -30,7 +30,7 @@ export default function InboxPage() {
   const load = useCallback(async () => {
     const db = getBrowserClient();
     if (mode !== "user" || !db) return;
-    let query = db.from("social_comments").select("comment_id, kind, page_id, target, message, reply, status, ai_label, assignee_id, note, created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(50);
+    let query = db.from("social_comments").select("comment_id, kind, page_id, target, message, reply, status, ai_label, assignee_id, note, created_at, read_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(50);
     // One person's history: direct messages from the same sender on the same account.
     if (person) query = query.eq("page_id", person.page_id).eq("target", person.target ?? "");
     else {
@@ -49,7 +49,7 @@ export default function InboxPage() {
     void load();
   }, [load]);
 
-  async function save(id: string, values: { note?: string; assignee_id?: string | null }) {
+  async function save(id: string, values: { note?: string; assignee_id?: string | null; read_at?: string | null }) {
     const { data, error } = (await getBrowserClient()?.from("social_comments").update(values).eq("comment_id", id).select("comment_id")) ?? {};
     if (error || !data?.length) toast.error("Not saved.");
     else toast.success("Saved");
@@ -90,12 +90,14 @@ export default function InboxPage() {
       {messages?.map((m) => (
         <div key={m.comment_id} className="space-y-2 rounded-md border p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">
+            {!m.read_at && <span className="font-semibold text-indigo-600 dark:text-indigo-400">● New</span>}
             <Badge>{CHANNELS[m.kind] ?? m.kind}</Badge>
             {m.ai_label && <Badge variant="outline">{m.ai_label.replace(/_/g, " ")}</Badge>}
             <Badge variant="outline">{m.status}</Badge>
             <span className="text-muted-foreground">{new Date(m.created_at).toLocaleString()}</span>
           </div>
           <p className="whitespace-pre-wrap break-words">{m.message}</p>
+          <Button size="sm" variant="ghost" onClick={() => void save(m.comment_id, { read_at: m.read_at ? null : new Date().toISOString() })}>{m.read_at ? "Mark unread" : "Mark read"}</Button>
           {m.status === "replied" && m.reply && <p className="break-words border-l-2 pl-2 text-muted-foreground">{m.reply}</p>}
           {isAdmin && (m.status === "pending" || m.status === "failed") && (
             <form key={m.reply} className="space-y-2" onSubmit={(e) => void reply(e, m.comment_id)}>

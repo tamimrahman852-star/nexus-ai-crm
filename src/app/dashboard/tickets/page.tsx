@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Attachments } from "@/components/commerce/attachments";
+import { slaState } from "@/lib/commerce/sla";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export default function TicketsPage() {
   const load = useCallback(async () => {
     const db = getBrowserClient();
     if (mode !== "user" || !db) return;
-    const { data, error } = await db.from("support_tickets").select("id, category, message, priority, status, notes, created_at, assignee_id").eq("workspace_id", workspaceId).eq("status", status).order("created_at", { ascending: false }).limit(50);
+    const { data, error } = await db.from("support_tickets").select("id, category, message, priority, status, notes, created_at, assignee_id").eq("workspace_id", workspaceId).eq("status", status).order("created_at", { ascending: status === "resolved" ? false : true }).limit(50);
     if (error) toast.error("Tickets could not be loaded.");
     setTickets(data ?? []);
   }, [mode, workspaceId, status]);
@@ -59,6 +60,7 @@ export default function TicketsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge className="capitalize">{label(t.category)}</Badge>
               {t.priority === "high" && <Badge variant="outline">High priority</Badge>}
+              {t.status !== "resolved" && <span className={slaState(t.created_at, t.priority).overdue ? "font-medium text-destructive" : "text-muted-foreground"}>{slaState(t.created_at, t.priority).text}</span>}
               <span className="text-muted-foreground">{new Date(t.created_at).toLocaleString()}</span>
             </div>
             <p className="whitespace-pre-wrap break-words">{t.message}</p>
