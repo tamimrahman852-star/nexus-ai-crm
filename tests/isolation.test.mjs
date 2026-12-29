@@ -12,6 +12,11 @@ await db.exec(`
   create function auth.role() returns text language sql stable as $$ select current_user::text $$;
   create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('sub', auth.uid(), 'email', (select email from auth.users where id = auth.uid())) $$;
   create publication supabase_realtime;
+  create schema storage;
+  create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects(id serial primary key, bucket_id text, name text, metadata jsonb);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated; grant all on storage.objects to authenticated; grant usage on sequence storage.objects_id_seq to authenticated;
   grant usage on schema public, auth, extensions to anon, authenticated, service_role;
   -- Supabase grants table access by default, so row level security is what must protect the data.
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -107,6 +112,14 @@ await db.exec("update platform_settings set daily_requests = null");
 await db.exec(`set test.uid = '${B}'; set role authenticated;`);
 try { await db.query(`insert into email_inboxes(workspace_id, local) values ('${wb}', 'support')`); failures.push("a user can choose an email address"); } catch { /* refused */ }
 await db.query(`insert into email_inboxes(workspace_id) values ('${wb}')`);
+await db.exec("reset role");
+
+// Attachments: only the workspace named in the path.
+await db.exec(`insert into storage.objects(bucket_id, name, metadata) values ('attachments', '${wa}/t/secret.pdf', '{"size": 10}')`);
+await db.exec(`set test.uid = '${B}'; set role authenticated;`);
+if ((await db.query("select 1 from storage.objects")).rows.length) failures.push("B can see A's attachments");
+if ((await db.query(`select public.storage_used('${wa}') as n`)).rows[0].n !== null) failures.push("B can read A's storage use");
+try { await db.query(`insert into storage.objects(bucket_id, name) values ('attachments', '${wa}/t/x')`); failures.push("B can upload into A's folder"); } catch { /* refused */ }
 await db.exec("reset role");
 
 // The check is only meaningful if the owner does see the data.

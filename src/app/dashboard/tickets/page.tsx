@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Attachments } from "@/components/commerce/attachments";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export default function TicketsPage() {
             </div>
             <p className="whitespace-pre-wrap break-words">{t.message}</p>
             <textarea defaultValue={t.notes} rows={2} aria-label="Internal notes" placeholder="Internal notes" className="w-full rounded-md border bg-background p-2" onBlur={(e) => { if (e.target.value !== t.notes) void change(t.id, { notes: e.target.value }); }} />
+            <Attachments folder={`${workspaceId}/${t.id}`} />
             {isAdmin && (
               <label className="flex items-center gap-2">Assigned to
                 <select className="rounded-md border bg-background px-2 py-1" value={t.assignee_id ?? ""} onChange={(e) => void change(t.id, { assignee_id: e.target.value || null })}>

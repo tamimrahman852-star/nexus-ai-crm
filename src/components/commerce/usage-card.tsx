@@ -11,8 +11,10 @@ const NAMES: Record<string, string> = { integrations: "Store connections", membe
 
 export function UsageCard({ workspaceId }: { workspaceId: string }) {
   const [rows, setRows] = useState<Usage[]>([]);
+  const [bytes, setBytes] = useState<number | null>(null);
 
   useEffect(() => {
+    void getBrowserClient()?.rpc("storage_used", { p_ws: workspaceId }).then(({ data }) => setBytes(data == null ? null : Number(data)));
     void getBrowserClient()?.rpc("plan_usage", { p_ws: workspaceId }).then(({ data }) => setRows((data ?? []) as Usage[]));
   }, [workspaceId]);
 
@@ -31,6 +33,7 @@ export function UsageCard({ workspaceId }: { workspaceId: string }) {
             </div>
           );
         })}
+        {bytes != null && <p>File storage used: {(bytes / 1_048_576).toFixed(1)} MB</p>}
         <Link href="/pricing" className="underline">Compare plans</Link>
       </CardContent>
     </Card>

@@ -57,6 +57,14 @@ export default function InvoicesPage() {
     await load();
   }
 
+  async function email(i: Invoice) {
+    if (!window.confirm(`Email ${i.number} to ${i.customer_email}?`)) return;
+    const response = await fetch("/api/invoices/email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: i.id }) }).catch(() => null);
+    if (response?.ok) toast.success("Sent");
+    else toast.error((await response?.json().catch(() => null))?.error ?? "The email was not sent.");
+    await load();
+  }
+
   if (mode !== "user") return <p className="text-sm text-muted-foreground">Invoices need a real account.</p>;
 
   if (open) {
@@ -121,6 +129,7 @@ export default function InvoicesPage() {
             <span className="font-medium">{i.number}</span>
             <span className="block text-muted-foreground">{i.customer_name} · {i.currency} {fixed(i.total)}</span>
           </button>
+          {i.customer_email && i.status !== "void" && <Button size="sm" variant="outline" onClick={() => void email(i)}>Email</Button>}
           <select aria-label="Status" className="rounded-md border bg-background px-2 py-1 capitalize" value={i.status} onChange={(e) => void setStatus(i.id, e.target.value)}>
             {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>

@@ -93,3 +93,5 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [x] Email inbox: forwarded mail appears in the inbox, replies need approval (untested live)
 - [ ] Email threading headers, attachments
 - [x] Reminder three days before a plan ends (untested live)
+- [x] Ticket attachments (5 MB, private), storage use on billing, emailing invoices and quotations (untested live)
+- [ ] Storage plan limit, attachments in the inbox, visual workflow builder
