@@ -82,7 +82,7 @@ for (const sql of [
 }
 try { await db.query("select public.apply_payment('x', 'x')"); failures.push("a signed-in user can mark payments as paid"); } catch { /* refused, as it should be */ }
 try { await db.query(`select public.consume_credits('${wa}', -5, false)`); failures.push("a signed-in user can change AI credits"); } catch { /* refused */ }
-for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses", "select public.ai_gate(null, 0, 0)", "select * from platform_settings", "select * from sales_inquiries", "select * from discount_codes", "select public.refund_payment('x')", "select public.api_hit(null)", "select public.platform_daily(current_date, current_date)"]) {
+for (const sql of ["select public.platform_summary(current_date, current_date)", "select public.grant_plan('b@test.dev', 'enterprise', 30)", "select * from platform_expenses", "select public.ai_gate(null, 0, 0)", "select * from platform_settings", "select * from sales_inquiries", "select * from discount_codes", "select public.run_rule_jobs()", "select * from rule_jobs", "select public.refund_payment('x')", "select public.api_hit(null)", "select public.platform_daily(current_date, current_date)"]) {
   try { await db.query(sql); failures.push(`a signed-in user can use: ${sql}`); } catch { /* refused */ }
 }
 await db.exec("reset role");
@@ -121,6 +121,15 @@ if ((await db.query("select 1 from storage.objects")).rows.length) failures.push
 if ((await db.query(`select public.storage_used('${wa}') as n`)).rows[0].n !== null) failures.push("B can read A's storage use");
 try { await db.query(`insert into storage.objects(bucket_id, name) values ('attachments', '${wa}/t/x')`); failures.push("B can upload into A's folder"); } catch { /* refused */ }
 await db.exec("reset role");
+
+// A workflow runs its first action at once and queues the later steps.
+await db.exec(`insert into commerce_rules(workspace_id, name, trigger, number_value, action, steps, created_at)
+  values ('${wa}', 'flow', 'order_created', 1, 'notify', '[{"action":"urgent_ticket","delay_hours":0},{"action":"ticket","delay_hours":24}]', now() - interval '1 day');
+  insert into orders(workspace_id, store_id, source_id, total, status, ordered_at) values ('${wa}', '${s}', 'flow', 9, 'processing', now());`);
+const one = async (sql) => Number((await db.query(sql)).rows[0].n);
+if ((await one("select count(*) as n from rule_jobs")) !== 2) failures.push("workflow steps were not queued");
+if ((await one("select public.run_rule_jobs() as n")) !== 1) failures.push("only the step that is due should run");
+if ((await one(`select count(*) as n from support_tickets where workspace_id = '${wa}' and priority = 'high'`)) !== 1) failures.push("the due step did not open its ticket");
 
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);

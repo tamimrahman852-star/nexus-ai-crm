@@ -94,4 +94,6 @@ Resume rule: on "next"/"continue", take the first unchecked item. Tick only what
 - [ ] Email threading headers, attachments
 - [x] Reminder three days before a plan ends (untested live)
 - [x] Ticket attachments (5 MB, private), storage use on billing, emailing invoices and quotations (untested live)
-- [ ] Storage plan limit, attachments in the inbox, visual workflow builder
+- [ ] Storage plan limit, attachments in the inbox
+- [x] Workflow steps with delays, shown as a flow (untested live)
+- [ ] Workflow branches and drag-and-drop
