@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { getBrowserClient } from "@/lib/supabase/client";
 
-interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; email_alerts?: boolean; weekly_report?: boolean; confirm_limit?: number; business_info?: string }
+interface Settings { autopilot?: boolean; auto_reply?: boolean; auto_confirm?: boolean; auto_quarantine?: boolean; sync_to_store?: boolean; email_alerts?: boolean; weekly_report?: boolean; confirm_limit?: number; business_info?: string; reply_language?: string; reply_templates?: string }
 interface Reply { review_id: string; body: string; status: string; reviews: { content: string } | null }
 interface Note { id: string; title: string; body: string | null; created_at: string }
 
@@ -95,6 +95,16 @@ export default function AutopilotPage() {
           ))}
           <label className="block space-y-1">Business information the AI may use in replies (hours, delivery charge, return policy)
             <textarea key={settings.business_info} defaultValue={settings.business_info ?? ""} maxLength={4000} rows={4} className="w-full rounded-md border bg-background p-2" onBlur={(e) => void save({ business_info: e.target.value })} />
+          </label>
+          <label className="flex flex-wrap items-center gap-2">Reply language
+            <select className="rounded-md border bg-background px-2 py-1" value={settings.reply_language ?? "auto"} onChange={(e) => void save({ reply_language: e.target.value })}>
+              <option value="auto">Same as the customer</option>
+              <option value="bn">Bengali</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label className="block space-y-1">Ready replies the AI should follow (one per line)
+            <textarea key={settings.reply_templates} defaultValue={settings.reply_templates ?? ""} maxLength={4000} rows={4} className="w-full rounded-md border bg-background p-2" onBlur={(e) => void save({ reply_templates: e.target.value })} />
           </label>
           <label className="flex flex-wrap items-center gap-2">Orders above this total need you
             <Input type="number" min={0} className="w-32" key={settings.confirm_limit} defaultValue={settings.confirm_limit ?? 5000} onBlur={(e) => void save({ confirm_limit: Number(e.target.value) })} />

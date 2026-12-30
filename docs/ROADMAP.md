@@ -14,7 +14,7 @@ Telegram is not wanted. A super admin across sellers was skipped at the owner's 
 ### Features
 - [ ] AI provider and model settings screen; per-model prices; provider fallback; response caching
 - [ ] Customer replies from a ticket
-- [ ] Reply language choice and reply templates; browser or mobile push notifications
+- [ ] Browser or mobile push notifications
 - [ ] Inbox attachments, email threading, response time figures
 - [ ] Multi-product purchase orders; variant stock
 - [ ] Customer churn and lifetime value estimates; personal data export and deletion requests
@@ -95,3 +95,4 @@ Telegram is not wanted. A super admin across sellers was skipped at the owner's 
 - [x] Ticket attachments (5 MB, private), storage use on billing, emailing invoices and quotations (untested live)
 - [x] Workflow steps with delays, shown as a flow (untested live)
 - [x] Ticket resolution targets (4 h high, 24 h normal) with overdue mark; unread marking in the inbox (untested live)
+- [x] Reply language choice and ready replies (untested with a real AI key)
