@@ -28,3 +28,14 @@ jobs:
             echo "$body"
             case "$body" in *'"more":false'*) break ;; esac
           done
+      # On hosts without the Netlify scheduled function, these run from here.
+      - name: Other scheduled jobs
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$SITE_URL" ]; then echo "Secrets not set; skipping."; exit 0; fi
+          failed=0
+          for job in shopify briefing webhooks report budget expiry rules; do
+            echo "$job:"
+            curl -fsS -m 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "${SITE_URL%/}/api/cron/$job" || failed=1
+            echo
+          done
+          exit $failed
