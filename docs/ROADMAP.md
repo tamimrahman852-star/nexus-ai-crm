@@ -97,3 +97,4 @@ Telegram is not wanted. A super admin across sellers was skipped at the owner's 
 - [x] Ticket resolution targets (4 h high, 24 h normal) with overdue mark; unread marking in the inbox (untested live)
 - [x] Reply language choice and ready replies (untested with a real AI key)
 - [x] Export and erase a store customer's personal details (messages and tickets are not covered; untested live)
+- [x] Self-hosting: Dockerfile, job runner, health check, docs/DEPLOY.md (standalone server tested; Docker image not built yet)
