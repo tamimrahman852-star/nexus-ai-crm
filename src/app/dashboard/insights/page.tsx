@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { CustomerPrivacy } from "@/components/commerce/customer-privacy";
 import { useCrm } from "@/components/crm/crm-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ const money = (m: Money) => Object.entries(m).map(([c, v]) => `${c} ${Number(v).
 const runsOut = (p: Product) => (p.stock != null && p.stock > 0 && p.units_30d > 0 ? `about ${Math.round((p.stock / p.units_30d) * 30)} days of stock left` : null);
 
 export default function InsightsPage() {
-  const { mode, workspaceId } = useCrm();
+  const { mode, workspaceId, isAdmin } = useCrm();
   const [tab, setTab] = useState<"Customers" | "Products">("Customers");
   const [search, setSearch] = useState("");
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -79,6 +80,7 @@ export default function InsightsPage() {
             <span className="block text-muted-foreground">{c.orders} orders · {money(c.spent)}{c.last_order && ` · last ${new Date(c.last_order).toLocaleDateString()}`}</span>
           </button>
           {open?.id === c.id && history(open.history)}
+          {open?.id === c.id && <CustomerPrivacy workspaceId={workspaceId} customerId={c.id} canErase={isAdmin} />}
         </div>
       ))}
       {tab === "Products" && products.map((p) => (

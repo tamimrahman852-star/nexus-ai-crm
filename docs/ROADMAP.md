@@ -17,7 +17,7 @@ Telegram is not wanted. A super admin across sellers was skipped at the owner's 
 - [ ] Browser or mobile push notifications
 - [ ] Inbox attachments, email threading, response time figures
 - [ ] Multi-product purchase orders; variant stock
-- [ ] Customer churn and lifetime value estimates; personal data export and deletion requests
+- [ ] Customer churn and lifetime value estimates
 - [ ] Product trend alerts, return rates, AI summaries
 - [ ] Report filters by product and customer segment
 - [ ] Business copilot answering questions on store data
@@ -96,3 +96,4 @@ Telegram is not wanted. A super admin across sellers was skipped at the owner's 
 - [x] Workflow steps with delays, shown as a flow (untested live)
 - [x] Ticket resolution targets (4 h high, 24 h normal) with overdue mark; unread marking in the inbox (untested live)
 - [x] Reply language choice and ready replies (untested with a real AI key)
+- [x] Export and erase a store customer's personal details (messages and tickets are not covered; untested live)

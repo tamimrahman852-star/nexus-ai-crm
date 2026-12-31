@@ -131,6 +131,17 @@ if ((await one("select count(*) as n from rule_jobs")) !== 2) failures.push("wor
 if ((await one("select public.run_rule_jobs() as n")) !== 1) failures.push("only the step that is due should run");
 if ((await one(`select count(*) as n from support_tickets where workspace_id = '${wa}' and priority = 'high'`)) !== 1) failures.push("the due step did not open its ticket");
 
+// Only the workspace's own admin can erase a customer, and a later sync cannot bring the details back.
+const who = (await db.query(`select id from store_customers where workspace_id = '${wa}' limit 1`)).rows[0].id;
+await db.exec(`set test.uid = '${B}'; set role authenticated;`);
+if ((await db.query(`select public.erase_customer('${wa}', '${who}') as ok`)).rows[0].ok) failures.push("B can erase A's customer");
+await db.exec("reset role");
+await db.exec(`set test.uid = '${A}'; set role authenticated;`);
+await db.query(`select public.erase_customer('${wa}', '${who}')`);
+await db.exec("reset role");
+await db.exec(`update store_customers set email = 'back@a.dev' where id = '${who}'`);
+if ((await db.query(`select email from store_customers where id = '${who}'`)).rows[0].email !== null) failures.push("a sync can restore erased details");
+
 // The check is only meaningful if the owner does see the data.
 await db.exec(`set test.uid = '${A}'; set role authenticated;`);
 if (!(await db.query(`select 1 from orders where workspace_id = '${wa}'`)).rows.length) failures.push("A cannot read A's own orders");
