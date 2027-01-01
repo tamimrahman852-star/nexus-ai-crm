@@ -4,6 +4,7 @@ import { emailResultSchema, scoreResultSchema } from "@/lib/ai/schemas";
 import { mockEmail, mockScore } from "@/lib/ai/mock-engine";
 import type { AiAnalyzeRequest, AiAnalyzeResponse, EmailTone } from "@/types/crm";
 import { modelFor } from "./models";
+import { aiEnv } from "./settings";
 import { fetchWithRetry } from "./retry";
 import { recordUsage, reserveCredit } from "./usage";
 
@@ -11,10 +12,10 @@ type Provider = "gemini" | "openai" | "mock";
 
 const REQUEST_TIMEOUT_MS = 20_000;
 
-export function resolveProvider(): Provider {
-  const preferred = (process.env.AI_PROVIDER ?? "mock").toLowerCase();
-  if (preferred === "gemini" && process.env.GEMINI_API_KEY) return "gemini";
-  if (preferred === "openai" && process.env.OPENAI_API_KEY) return "openai";
+export function resolveProvider(env: Record<string, string | undefined> = process.env): Provider {
+  const preferred = (env.AI_PROVIDER ?? "mock").toLowerCase();
+  if (preferred === "gemini" && env.GEMINI_API_KEY) return "gemini";
+  if (preferred === "openai" && env.OPENAI_API_KEY) return "openai";
   return "mock";
 }
 
@@ -118,7 +119,7 @@ async function callOpenAI(prompt: string, tokens: Tokens, model: string): Promis
 }
 
 async function runModel<T extends z.ZodType>(provider: Exclude<Provider, "mock">, prompt: string, schema: T, small = false): Promise<z.infer<T>> {
-  const model = modelFor(provider, small);
+  const model = modelFor(provider, small, await aiEnv());
   const tokens: Tokens = { input: 0, output: 0 };
   const started = Date.now();
   let ok = false;
@@ -140,7 +141,7 @@ async function runModel<T extends z.ZodType>(provider: Exclude<Provider, "mock">
  */
 export async function analyze(request: AiAnalyzeRequest): Promise<AiAnalyzeResponse> {
   const tone: EmailTone = request.tone ?? "Professional";
-  const provider = resolveProvider();
+  const provider = resolveProvider(await aiEnv());
 
   if (provider !== "mock") {
     try {
@@ -167,7 +168,7 @@ export async function analyze(request: AiAnalyzeRequest): Promise<AiAnalyzeRespo
  * and throws when the provider fails or answers with something that does not match, so callers choose their own fallback.
  */
 export async function completeJson<T extends z.ZodType>(prompt: string, schema: T, options: { small?: boolean } = {}): Promise<{ provider: Exclude<Provider, "mock">; value: z.infer<T> } | null> {
-  const provider = resolveProvider();
+  const provider = resolveProvider(await aiEnv());
   if (provider === "mock") return null;
   return { provider, value: await runModel(provider, prompt, schema, options.small) };
 }

@@ -2,6 +2,8 @@ import { answerOffline } from "@/lib/assistant/mock";
 import { runGemini, runOpenAi, type ChatTurn } from "@/lib/assistant/providers";
 import type { ToolContext } from "@/lib/assistant/tools";
 import { resolveProvider } from "@/lib/ai/engine";
+import { modelFor } from "@/lib/ai/models";
+import { aiEnv } from "@/lib/ai/settings";
 import { trackedFetch } from "@/lib/ai/usage";
 
 export interface AssistantAnswer {
@@ -32,15 +34,17 @@ function systemPrompt(now: Date): string {
 export async function askAssistant(history: ChatTurn[], context: ToolContext, fetchImpl?: typeof fetch): Promise<AssistantAnswer> {
   const turns = history.slice(-MAX_HISTORY).map((turn) => ({ role: turn.role, content: turn.content.slice(0, MAX_MESSAGE_CHARS) }));
   const lastQuestion = [...turns].reverse().find((turn) => turn.role === "user")?.content ?? "";
-  const provider = resolveProvider();
+  const env = await aiEnv();
+  const provider = resolveProvider(env);
 
   if (provider !== "mock") {
     try {
-      const common = { system: systemPrompt(context.now), history: turns, context, fetchImpl: trackedFetch(provider, provider === "openai" ? (process.env.OPENAI_MODEL ?? "gpt-4o-mini") : (process.env.GEMINI_MODEL ?? "gemini-2.5-flash"), fetchImpl) };
+      const model = modelFor(provider, false, env);
+      const common = { system: systemPrompt(context.now), history: turns, context, fetchImpl: trackedFetch(provider, model, fetchImpl) };
       const result =
         provider === "openai"
-          ? await runOpenAi({ ...common, apiKey: process.env.OPENAI_API_KEY ?? "", model: process.env.OPENAI_MODEL ?? "gpt-4o-mini", baseUrl: (process.env.OPENAI_API_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "") })
-          : await runGemini({ ...common, apiKey: process.env.GEMINI_API_KEY ?? "", model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash", baseUrl: (process.env.GEMINI_API_URL ?? "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "") });
+          ? await runOpenAi({ ...common, apiKey: process.env.OPENAI_API_KEY ?? "", model, baseUrl: (process.env.OPENAI_API_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "") })
+          : await runGemini({ ...common, apiKey: process.env.GEMINI_API_KEY ?? "", model, baseUrl: (process.env.GEMINI_API_URL ?? "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "") });
       if (result.text) return { text: result.text, provider, toolsUsed: result.toolsUsed };
     } catch (error) {
       console.error("[assistant] provider failed, using the built-in assistant:", error instanceof Error ? error.message : error);

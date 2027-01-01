@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { completeJson, resolveProvider } from "@/lib/ai/engine";
+import { aiEnv } from "@/lib/ai/settings";
 import { getSession } from "@/lib/auth/session";
 import { buildPrompt, decide, verdictSchema } from "@/lib/commerce/moderation";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -14,7 +15,7 @@ export async function POST() {
   const session = await getSession();
   if (!session || session.mode !== "user") return fail("Sign in with a real account first.", 401);
   if (session.role !== "owner" && session.role !== "admin") return fail("Only owners and admins can run moderation.", 403);
-  if (resolveProvider() === "mock") return fail("Set AI_PROVIDER and its API key to use AI moderation.", 503);
+  if (resolveProvider(await aiEnv()) === "mock") return fail("Set AI_PROVIDER and its API key to use AI moderation.", 503);
   if (limited(session.id)) return fail("Wait a minute, then run it again.", 429);
 
   const db = await createClient();

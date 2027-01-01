@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 interface Plan { key: string; name: string; monthly_usd: number | null; yearly_usd: number | null; daily_credits: number | null; monthly_credits: number | null; enabled: boolean }
-interface Data { summary: Record<string, number>; plans: Plan[]; daily: Daily; limits: boolean; setup: { name: string; missing: string[] }[]; live: boolean; enforceCredits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean }; ai_usd: number | null; fee_usd: number; fee_percent: number }
+interface Data { summary: Record<string, number>; plans: Plan[]; daily: Daily; limits: boolean; keys: { gemini: boolean; openai: boolean }; setup: { name: string; missing: string[] }[]; live: boolean; enforceCredits: boolean; payments: { tran_id: string; plan: string; plan_key: string | null; amount: number; status: string; created_at: string }[]; codes: { code: string; percent: number; max_uses: number | null; expires_on: string | null; active: boolean }[]; inquiries: Inquiry[]; ai: Record<string, number | null> & { ai_disabled: boolean; ai_provider: string; ai_model: string; ai_small_model: string }; ai_usd: number | null; fee_usd: number; fee_percent: number }
 const today = () => new Date().toISOString().slice(0, 10);
 const usd = (n: number) => `$${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const BUDGETS = [["daily_usd", "Daily budget $"], ["monthly_usd", "Monthly budget $"], ["free_monthly_usd", "Free users a month $"], ["daily_requests", "Requests a day"]] as const;
@@ -130,6 +130,25 @@ export default function AdminPage() {
       </Card>
 
       <InquiriesCard inquiries={data.inquiries} save={send} />
+
+      <Card>
+        <CardHeader><CardTitle>AI provider and models</CardTitle></CardHeader>
+        <CardContent>
+          <form key={`${data.ai.ai_provider}|${data.ai.ai_model}|${data.ai.ai_small_model}`} className="space-y-2 text-sm" onSubmit={(e) => submit(e, (f) => ({ action: "models", ai_provider: f.ai_provider, ai_model: f.ai_model, ai_small_model: f.ai_small_model }))}>
+            <label className="block">Provider
+              <select name="ai_provider" defaultValue={data.ai.ai_provider} className="mt-1 block w-full rounded-md border bg-background p-2">
+                <option value="">From environment variables</option>
+                <option value="gemini">Gemini{!data.keys.gemini && " (no API key set)"}</option>
+                <option value="openai">OpenAI{!data.keys.openai && " (no API key set)"}</option>
+              </select>
+            </label>
+            <label className="block">Main model<Input name="ai_model" maxLength={80} defaultValue={data.ai.ai_model} placeholder="Empty: environment or default" /></label>
+            <label className="block">Cheaper model for routine tasks<Input name="ai_small_model" maxLength={80} defaultValue={data.ai.ai_small_model} placeholder="Optional" /></label>
+            <p className="text-muted-foreground">API keys stay in environment variables. Changes reach every server within a minute. Clear the model names when you change provider.</p>
+            <Button type="submit">Save</Button>
+          </form>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle>Add an expense (hosting, database, email)</CardTitle></CardHeader>
